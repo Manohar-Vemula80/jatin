@@ -24,367 +24,365 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" id="btnTopAddProduct" class="btn btn-primary" title="Add a new product">
-          + Add Product
+        <button type="button" id="btnExportCsv" class="btn btn-secondary btn-sm" title="Download Excel-compatible CSV">
+          <span>&#11015;</span> Export Excel
         </button>
-        <button type="button" id="btnExportCsv" class="btn btn-secondary" title="Download Excel-compatible CSV">
-          <span>&#11015;</span> Export Excel (CSV)
-        </button>
-        <button type="button" id="btnSettingsToggle" class="btn btn-outline" title="Manage products, rates &amp; customers">
-          &#9881; Manage All
+        <button type="button" id="btnMenuOpen" class="btn-menu-dots" aria-label="Open menu" title="Menu">
+          &#8942;
         </button>
       </div>
     </header>
 
-    <!-- Dedicated Clear & Easy Quick Add Product Box -->
-    <section id="quickAddProductBox" class="card quick-product-box hidden" aria-label="Add New Product">
-      <div class="card-header" style="margin-bottom:10px;">
-        <h2>+ Add New Product (Naya Product Jode)</h2>
-        <div class="live-preview" id="qpLivePreview">
-          Per Pcs: <strong id="qpPerPcs">₹0</strong> &bull;
-          Total Cost (Liya): <strong id="qpTotalCost">₹0</strong>
+    <!-- Slide-out Side Menu Drawer (3-dots menu) -->
+    <div id="sideDrawerBackdrop" class="drawer-backdrop hidden">
+      <aside class="side-drawer" aria-label="Main Menu">
+        <div class="drawer-header">
+          <strong>Menu</strong>
+          <button type="button" id="btnMenuClose" class="btn-icon" aria-label="Close menu">&times;</button>
         </div>
-        <button type="button" id="btnCloseQuickProd" class="btn-icon" title="Close">&times;</button>
-      </div>
-      <div class="quick-prod-grid">
-        <div class="field">
-          <label for="qpName">Product Name</label>
-          <input type="text" id="qpName" placeholder="e.g. Medium, Special" maxlength="30" />
-        </div>
-        <div class="field">
-          <label for="qpBuy">Buy Price ₹ <span class="lbl-sub">(Per Pcs)</span></label>
-          <input type="number" id="qpBuy" placeholder="e.g. 90" min="0" step="0.01" />
-        </div>
-        <div class="field">
-          <label for="qpSale">Sale Price ₹ <span class="lbl-sub">(Per Pcs)</span></label>
-          <input type="number" id="qpSale" placeholder="e.g. 110" min="0" step="0.01" />
-        </div>
-        <div class="field">
-          <label for="qpStock">Qty Purchased <span class="lbl-sub">(Kitna liya)</span></label>
-          <input type="number" id="qpStock" placeholder="e.g. 50" min="0" step="1" value="0" />
-        </div>
-        <div class="field field-submit">
-          <button type="button" id="btnSaveQuickProd" class="btn btn-primary btn-block">Save Product</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Collapsible Product & Customer Manager -->
-    <section id="settingsPanel" class="card settings-panel hidden" aria-label="Products, Rates and Customers">
-      <div class="settings-grid">
-        <div class="settings-box">
-          <h3>Products &amp; Default Rates (₹)</h3>
-          <p class="hint">Add new products manually or edit default Buy &amp; Sale rates.</p>
-
-          <div class="product-add-row">
-            <div class="field">
-              <label for="newProductName">Product Name</label>
-              <input type="text" id="newProductName" placeholder="e.g. Medium" maxlength="30" />
-            </div>
-            <div class="field">
-              <label for="newProductBuy">Buy ₹</label>
-              <input type="number" id="newProductBuy" placeholder="80" min="0" step="0.01" />
-            </div>
-            <div class="field">
-              <label for="newProductSale">Sale ₹</label>
-              <input type="number" id="newProductSale" placeholder="100" min="0" step="0.01" />
-            </div>
-            <div class="field">
-              <label for="newProductStock">Qty Liya</label>
-              <input type="number" id="newProductStock" placeholder="0" min="0" step="1" value="0" />
-            </div>
-            <div class="field field-submit">
-              <button type="button" id="btnAddProduct" class="btn btn-primary btn-sm">+ Add</button>
-            </div>
-          </div>
-
-          <div id="settingsProductList" class="settings-product-list"></div>
-        </div>
-
-        <div class="settings-box">
-          <h3>Saved Customers</h3>
-          <p class="hint">Add regular customers for 1-tap selection.</p>
-          <div class="customer-add-row">
-            <input type="text" id="newCustomerInput" placeholder="Enter customer name..." maxlength="40" />
-            <button type="button" id="btnAddCustomer" class="btn btn-primary btn-sm">+ Add</button>
-          </div>
-          <div id="settingsCustomerList" class="chip-list"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Summary KPI Cards -->
-    <section class="kpi-grid" aria-label="Business Summary">
-      <article class="kpi-card kpi-profit">
-        <span class="kpi-label">Total Net Profit</span>
-        <strong class="kpi-value" id="kpiTotalProfit">₹0</strong>
-        <span class="kpi-sub" id="kpiMargin">0% margin</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">Total Sale (Becha)</span>
-        <strong class="kpi-value" id="kpiTotalSale">₹0</strong>
-        <span class="kpi-sub" id="kpiEntryCount">0 entries</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">Total Cost (Aaya)</span>
-        <strong class="kpi-value" id="kpiTotalCost">₹0</strong>
-        <span class="kpi-sub" id="kpiReceivedTotal">₹0 received</span>
-      </article>
-      <article class="kpi-card kpi-balance">
-        <span class="kpi-label">Pending / Balance</span>
-        <strong class="kpi-value" id="kpiTotalBalance">₹0</strong>
-        <span class="kpi-sub" id="kpiQtySplit">Total Qty: 0</span>
-      </article>
-    </section>
-
-    <!-- Quick Entry Form -->
-    <section class="card entry-card" aria-label="Add New Sale Entry">
-      <div class="card-header">
-        <h2 id="formTitle">+ New Entry (Hisab Likhe)</h2>
-        <div class="live-preview" id="livePreview">
-          Cost: <strong id="prevCost">₹0</strong> &bull;
-          Sale: <strong id="prevSale">₹0</strong> &bull;
-          Profit: <strong id="prevProfit" class="profit-pos">₹0</strong> &bull;
-          Balance: <strong id="prevBalance">₹0</strong>
-        </div>
-      </div>
-
-      <form id="entryForm" class="entry-form" autocomplete="off">
-        <input type="hidden" id="editingId" value="" />
-        <div id="stockAlertBanner" class="stock-alert hidden" role="alert"></div>
-
-        <div class="form-row">
-          <div class="field">
-            <label for="entryDate">Date</label>
-            <input type="date" id="entryDate" required />
-          </div>
-
-          <div class="field field-customer">
-            <label for="entryCustomer">Customer Name</label>
-            <input
-              type="text"
-              id="entryCustomer"
-              list="customerDatalist"
-              placeholder="e.g. Manohar, Rahul, Jatin"
-              required
-              maxlength="50"
-            />
-            <datalist id="customerDatalist"></datalist>
-            <div id="quickCustomerChips" class="quick-chips" aria-label="Quick select customer"></div>
-          </div>
-
-          <div class="field field-product">
-            <label for="entryProduct">Product <span class="lbl-sub">(Type or tap)</span></label>
-            <div class="product-input-row">
-              <input
-                type="text"
-                id="entryProduct"
-                list="productDatalist"
-                placeholder="Type product name..."
-                required
-                maxlength="30"
-              />
-              <button type="button" id="btnQuickNewProd" class="btn btn-outline btn-sm" title="Add new product">+ New Product</button>
-            </div>
-            <datalist id="productDatalist"></datalist>
-            <div id="quickProductChips" class="quick-chips" aria-label="Quick select product"></div>
-          </div>
-        </div>
-
-        <div class="form-row form-row-numbers">
-          <div class="field">
-            <label for="entryQty">Qty (Pcs)</label>
-            <input type="number" id="entryQty" min="1" step="1" value="1" required />
-          </div>
-
-          <div class="field">
-            <label for="entryBuyRate">Buy Rate ₹ <span class="lbl-sub">(Aaya)</span></label>
-            <input type="number" id="entryBuyRate" min="0" step="0.01" required />
-          </div>
-
-          <div class="field">
-            <label for="entrySaleRate">Sale Rate ₹ <span class="lbl-sub">(Becha)</span></label>
-            <input type="number" id="entrySaleRate" min="0" step="0.01" placeholder="Sale price" required />
-          </div>
-
-          <div class="field">
-            <label for="entryStatus">Payment</label>
-            <select id="entryStatus">
-              <option value="Paid">Paid</option>
-              <option value="Pending">Pending (Udhar)</option>
-              <option value="Balance">Balance (Partial)</option>
-            </select>
-          </div>
-
-          <div class="field" id="paidAmountField">
-            <label for="entryPaidAmount">Paid ₹ <span class="lbl-sub">(Jama)</span></label>
-            <input type="number" id="entryPaidAmount" min="0" step="0.01" value="0" />
-          </div>
-
-          <div class="field field-notes">
-            <label for="entryNote">Note (Optional)</label>
-            <input type="text" id="entryNote" placeholder="Any remark..." maxlength="80" />
-          </div>
-
-          <div class="field field-submit">
-            <button type="submit" id="btnSubmitEntry" class="btn btn-primary btn-block">Add to Sheet</button>
-            <button type="button" id="btnCancelEdit" class="btn btn-outline btn-block hidden">Cancel</button>
-          </div>
-        </div>
-      </form>
-    </section>
-
-    <!-- View Tabs: Sheet | Customer Hisab | Products Summary -->
-    <div class="tabs-bar">
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="sheet" role="tab" aria-selected="true">
-          &#128203; Sheet View
-        </button>
-        <button type="button" class="tab-btn" data-tab="customers" role="tab" aria-selected="false">
-          &#128101; Customer Hisab
-        </button>
-        <button type="button" class="tab-btn" data-tab="products" role="tab" aria-selected="false">
-          &#128230; Product Summary
-        </button>
-      </div>
-
-      <div class="filters">
-        <input type="search" id="filterSearch" placeholder="Search name, product, note..." />
-        <select id="filterCustomer" aria-label="Filter by customer">
-          <option value="ALL">All Customers</option>
-        </select>
-        <select id="filterProduct" aria-label="Filter by product">
-          <option value="ALL">All Products</option>
-        </select>
-        <select id="filterStatus" aria-label="Filter by payment status">
-          <option value="ALL">All Payments</option>
-          <option value="Paid">Paid</option>
-          <option value="Pending">Pending</option>
-          <option value="Balance">Balance (Partial)</option>
-        </select>
-      </div>
+        <nav class="drawer-nav">
+          <button type="button" class="nav-item active" data-page="sheet">
+            &#128203; Sheet &amp; Entry
+          </button>
+          <button type="button" class="nav-item" data-page="customers">
+            &#128101; Customers
+          </button>
+          <button type="button" class="nav-item" data-page="products">
+            &#128230; Products &amp; Stock
+          </button>
+          <button type="button" class="nav-item" data-page="settings">
+            &#9881; Manage
+          </button>
+        </nav>
+      </aside>
     </div>
 
-    <!-- Tab 1: Excel-like Sheet Table -->
-    <section id="tabSheet" class="card sheet-card">
-      <div class="table-wrap">
-        <table class="sheet-table" id="sheetTable">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Date</th>
-              <th>Customer</th>
-              <th>Product</th>
-              <th class="num">Qty</th>
-              <th class="num">Buy ₹</th>
-              <th class="num">Sale ₹</th>
-              <th class="num">Total Cost</th>
-              <th class="num">Total Sale</th>
-              <th class="num">Profit</th>
-              <th class="num">Paid ₹</th>
-              <th class="num">Balance ₹</th>
-              <th>Payment</th>
-              <th class="actions-col">Action</th>
-            </tr>
-          </thead>
-          <tbody id="sheetBody"></tbody>
-          <tfoot>
-            <tr id="sheetTotalsRow">
-              <td colspan="4"><strong>TOTAL (Filtered)</strong></td>
-              <td class="num" id="footQty">0</td>
-              <td class="num">&mdash;</td>
-              <td class="num">&mdash;</td>
-              <td class="num" id="footCost">₹0</td>
-              <td class="num" id="footSale">₹0</td>
-              <td class="num" id="footProfit">₹0</td>
-              <td class="num" id="footPaid">₹0</td>
-              <td class="num" id="footBalance">₹0</td>
-              <td colspan="2"></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+    <!-- ==================== PAGE 1: SHEET & ENTRY (OWNER) ==================== -->
+    <main id="pageSheet" class="app-page">
+      <!-- Summary KPI Cards -->
+      <section class="kpi-grid" aria-label="Business Summary">
+        <article class="kpi-card kpi-profit">
+          <span class="kpi-label">Total Net Profit</span>
+          <strong class="kpi-value" id="kpiTotalProfit">₹0</strong>
+          <span class="kpi-sub" id="kpiMargin">0% margin</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Total Sale (Becha)</span>
+          <strong class="kpi-value" id="kpiTotalSale">₹0</strong>
+          <span class="kpi-sub" id="kpiEntryCount">0 entries</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Total Cost (Aaya)</span>
+          <strong class="kpi-value" id="kpiTotalCost">₹0</strong>
+          <span class="kpi-sub" id="kpiReceivedTotal">₹0 received</span>
+        </article>
+        <article class="kpi-card kpi-balance">
+          <span class="kpi-label">Pending / Balance</span>
+          <strong class="kpi-value" id="kpiTotalBalance">₹0</strong>
+          <span class="kpi-sub" id="kpiQtySplit">Total Qty: 0</span>
+        </article>
+      </section>
 
-      <!-- Mobile Card List -->
-      <div id="mobileCards" class="mobile-cards"></div>
-
-      <div id="emptyState" class="empty-state hidden">
-        <p>No entries yet. Add your first sale above to see your exact profit &amp; balance!</p>
-      </div>
-    </section>
-
-    <!-- Tab 2: Customer-wise Summary (Customer-Safe: No Cost/Profit shown) -->
-    <section id="tabCustomers" class="card sheet-card hidden">
-      <!-- List of Customer Names -->
-      <div id="customerListView" class="cust-list-view">
-        <div class="cust-list-header">
-          <div>
-            <h2>Customers (Tap name to open Hisab)</h2>
-            <p class="hint" style="margin:0;">Customer-safe view: yaha aapka Buy Rate ya Profit nahi dikhega.</p>
-          </div>
-          <input type="search" id="custMenuSearch" placeholder="Search customer..." class="cust-search" />
-        </div>
-        <div id="customerNameCards" class="cust-name-grid"></div>
-      </div>
-
-      <!-- Individual Customer Detail View (Opened on tap) -->
-      <div id="customerDetailView" class="cust-detail-view hidden">
-        <div class="cust-detail-top">
-          <button type="button" id="btnBackToCustomers" class="btn btn-outline btn-sm">&larr; All Customers</button>
-          <h2 id="custDetailName">Customer</h2>
-          <button type="button" id="btnCustReceivePay" class="btn btn-primary btn-sm">+ Paisa Jama (Receive ₹)</button>
-        </div>
-
-        <div class="cust-kpi-row">
-          <div class="cust-kpi">
-            <span>Total Bill (Maal Diya)</span>
-            <strong id="cdTotalBill">₹0</strong>
-          </div>
-          <div class="cust-kpi">
-            <span>Total Jama (Paisa Diya)</span>
-            <strong id="cdTotalPaid" class="profit-pos">₹0</strong>
-          </div>
-          <div class="cust-kpi cust-kpi-bal">
-            <span>Abhi Baki (Balance)</span>
-            <strong id="cdTotalBalance" class="balance-due">₹0</strong>
+      <!-- Quick Entry Form -->
+      <section class="card entry-card" aria-label="Add New Sale Entry">
+        <div class="card-header">
+          <h2 id="formTitle">+ New Entry (Hisab Likhe)</h2>
+          <div class="live-preview" id="livePreview">
+            Cost: <strong id="prevCost">₹0</strong> &bull;
+            Sale: <strong id="prevSale">₹0</strong> &bull;
+            Profit: <strong id="prevProfit" class="profit-pos">₹0</strong> &bull;
+            Balance: <strong id="prevBalance">₹0</strong>
           </div>
         </div>
 
-        <h3 class="cust-sub-title">Maal Diya (Items Given)</h3>
+        <form id="entryForm" class="entry-form" autocomplete="off">
+          <input type="hidden" id="editingId" value="" />
+          <div id="stockAlertBanner" class="stock-alert hidden" role="alert"></div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="entryDate">Date</label>
+              <input type="date" id="entryDate" required />
+            </div>
+
+            <div class="field field-customer">
+              <label for="entryCustomer">Customer Name</label>
+              <input
+                type="text"
+                id="entryCustomer"
+                list="customerDatalist"
+                placeholder="e.g. Manohar, Rahul, Jatin"
+                required
+                maxlength="50"
+              />
+              <datalist id="customerDatalist"></datalist>
+              <div id="quickCustomerChips" class="quick-chips" aria-label="Quick select customer"></div>
+            </div>
+
+            <div class="field field-product">
+              <label for="entryProduct">Product <span class="lbl-sub">(Type or tap)</span></label>
+              <div class="product-input-row">
+                <input
+                  type="text"
+                  id="entryProduct"
+                  list="productDatalist"
+                  placeholder="Type product name..."
+                  required
+                  maxlength="30"
+                />
+                <button type="button" id="btnQuickNewProd" class="btn btn-outline btn-sm" title="Add new product">+ New Product</button>
+              </div>
+              <datalist id="productDatalist"></datalist>
+              <div id="quickProductChips" class="quick-chips" aria-label="Quick select product"></div>
+            </div>
+          </div>
+
+          <div class="form-row form-row-numbers">
+            <div class="field">
+              <label for="entryQty">Qty (Pcs)</label>
+              <input type="number" id="entryQty" min="1" step="1" value="1" required />
+            </div>
+
+            <div class="field">
+              <label for="entryBuyRate">Buy Rate ₹ <span class="lbl-sub">(Aaya)</span></label>
+              <input type="number" id="entryBuyRate" min="0" step="0.01" required />
+            </div>
+
+            <div class="field">
+              <label for="entrySaleRate">Sale Rate ₹ <span class="lbl-sub">(Becha)</span></label>
+              <input type="number" id="entrySaleRate" min="0" step="0.01" placeholder="Sale price" required />
+            </div>
+
+            <div class="field">
+              <label for="entryStatus">Payment</label>
+              <select id="entryStatus">
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending (Udhar)</option>
+                <option value="Balance">Balance (Partial)</option>
+              </select>
+            </div>
+
+            <div class="field" id="paidAmountField">
+              <label for="entryPaidAmount">Paid ₹ <span class="lbl-sub">(Jama)</span></label>
+              <input type="number" id="entryPaidAmount" min="0" step="0.01" value="0" />
+            </div>
+
+            <div class="field field-notes">
+              <label for="entryNote">Note (Optional)</label>
+              <input type="text" id="entryNote" placeholder="Any remark..." maxlength="80" />
+            </div>
+
+            <div class="field field-submit">
+              <button type="submit" id="btnSubmitEntry" class="btn btn-primary btn-block">Add to Sheet</button>
+              <button type="button" id="btnCancelEdit" class="btn btn-outline btn-block hidden">Cancel</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Sheet Filters -->
+      <div class="tabs-bar">
+        <h2 style="margin:0;font-size:1rem;">Sales Sheet</h2>
+        <div class="filters">
+          <input type="search" id="filterSearch" placeholder="Search name, product, note..." />
+          <select id="filterCustomer" aria-label="Filter by customer">
+            <option value="ALL">All Customers</option>
+          </select>
+          <select id="filterProduct" aria-label="Filter by product">
+            <option value="ALL">All Products</option>
+          </select>
+          <select id="filterStatus" aria-label="Filter by payment status">
+            <option value="ALL">All Payments</option>
+            <option value="Paid">Paid</option>
+            <option value="Pending">Pending</option>
+            <option value="Balance">Balance (Partial)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Excel-like Sheet Table -->
+      <section class="card sheet-card">
         <div class="table-wrap">
-          <table class="sheet-table">
+          <table class="sheet-table" id="sheetTable">
             <thead>
               <tr>
+                <th>#</th>
                 <th>Date</th>
+                <th>Customer</th>
                 <th>Product</th>
                 <th class="num">Qty</th>
-                <th class="num">Rate ₹</th>
-                <th class="num">Total ₹</th>
+                <th class="num">Buy ₹</th>
+                <th class="num">Sale ₹</th>
+                <th class="num">Total Cost</th>
+                <th class="num">Total Sale</th>
+                <th class="num">Profit</th>
                 <th class="num">Paid ₹</th>
                 <th class="num">Balance ₹</th>
-                <th>Status</th>
+                <th>Payment</th>
+                <th class="actions-col">Action</th>
               </tr>
             </thead>
-            <tbody id="cdSalesBody"></tbody>
+            <tbody id="sheetBody"></tbody>
+            <tfoot>
+              <tr id="sheetTotalsRow">
+                <td colspan="4"><strong>TOTAL (Filtered)</strong></td>
+                <td class="num" id="footQty">0</td>
+                <td class="num">&mdash;</td>
+                <td class="num">&mdash;</td>
+                <td class="num" id="footCost">₹0</td>
+                <td class="num" id="footSale">₹0</td>
+                <td class="num" id="footProfit">₹0</td>
+                <td class="num" id="footPaid">₹0</td>
+                <td class="num" id="footBalance">₹0</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
 
-        <h3 class="cust-sub-title" style="margin-top:16px;">Paisa Diya (Payment History)</h3>
-        <div class="table-wrap">
-          <table class="sheet-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Product / Ref</th>
-                <th class="num">Amount Diya ₹</th>
-                <th>Note</th>
-              </tr>
-            </thead>
-            <tbody id="cdPaymentsBody"></tbody>
-          </table>
+        <div id="mobileCards" class="mobile-cards"></div>
+
+        <div id="emptyState" class="empty-state hidden">
+          <p>No entries yet. Add your first sale above to see your exact profit &amp; balance!</p>
         </div>
-      </div>
-    </section>
+      </section>
+    </main>
+
+    <!-- ==================== PAGE 2: CUSTOMERS (CUSTOMER-SAFE, NO PROFIT/COST) ==================== -->
+    <main id="pageCustomers" class="app-page hidden">
+      <section class="card sheet-card">
+        <!-- List of Customer Names -->
+        <div id="customerListView" class="cust-list-view">
+          <div class="cust-list-header">
+            <div>
+              <h2>Customers (Tap name to open Hisab)</h2>
+              <p class="hint" style="margin:0;">Customer-safe page: yaha aapka Buy Rate ya Profit nahi dikhta.</p>
+            </div>
+            <input type="search" id="custMenuSearch" placeholder="Search customer..." class="cust-search" />
+          </div>
+          <div id="customerNameCards" class="cust-name-grid"></div>
+        </div>
+
+        <!-- Individual Customer Detail View -->
+        <div id="customerDetailView" class="cust-detail-view hidden">
+          <div class="cust-detail-top">
+            <button type="button" id="btnBackToCustomers" class="btn btn-outline btn-sm">&larr; All Customers</button>
+            <h2 id="custDetailName">Customer</h2>
+            <button type="button" id="btnCustReceivePay" class="btn btn-primary btn-sm">+ Paisa Jama (Receive ₹)</button>
+          </div>
+
+          <div class="cust-kpi-row">
+            <div class="cust-kpi">
+              <span>Total Bill (Maal Diya)</span>
+              <strong id="cdTotalBill">₹0</strong>
+            </div>
+            <div class="cust-kpi">
+              <span>Total Jama (Paisa Diya)</span>
+              <strong id="cdTotalPaid" class="profit-pos">₹0</strong>
+            </div>
+            <div class="cust-kpi cust-kpi-bal">
+              <span>Abhi Baki (Balance)</span>
+              <strong id="cdTotalBalance" class="balance-due">₹0</strong>
+            </div>
+          </div>
+
+          <h3 class="cust-sub-title">Maal Diya (Items Given)</h3>
+          <div class="table-wrap">
+            <table class="sheet-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Product</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Rate ₹</th>
+                  <th class="num">Total ₹</th>
+                  <th class="num">Paid ₹</th>
+                  <th class="num">Balance ₹</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="cdSalesBody"></tbody>
+            </table>
+          </div>
+
+          <h3 class="cust-sub-title" style="margin-top:16px;">Paisa Diya (Payment History)</h3>
+          <div class="table-wrap">
+            <table class="sheet-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Product / Ref</th>
+                  <th class="num">Amount Diya ₹</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody id="cdPaymentsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== PAGE 3: PRODUCTS & STOCK ==================== -->
+    <main id="pageProducts" class="app-page hidden">
+      <section class="card quick-product-box" aria-label="Add New Product">
+        <div class="card-header" style="margin-bottom:10px;">
+          <h2>+ Add New Product (Naya Product Jode)</h2>
+          <div class="live-preview" id="qpLivePreview">
+            Per Pcs: <strong id="qpPerPcs">₹0</strong> &bull;
+            Total Cost (Liya): <strong id="qpTotalCost">₹0</strong>
+          </div>
+        </div>
+        <div class="quick-prod-grid">
+          <div class="field">
+            <label for="qpName">Product Name</label>
+            <input type="text" id="qpName" placeholder="e.g. Medium, Special" maxlength="30" />
+          </div>
+          <div class="field">
+            <label for="qpBuy">Buy Price ₹ <span class="lbl-sub">(Per Pcs)</span></label>
+            <input type="number" id="qpBuy" placeholder="e.g. 90" min="0" step="0.01" />
+          </div>
+          <div class="field">
+            <label for="qpSale">Sale Price ₹ <span class="lbl-sub">(Per Pcs)</span></label>
+            <input type="number" id="qpSale" placeholder="e.g. 110" min="0" step="0.01" />
+          </div>
+          <div class="field">
+            <label for="qpStock">Qty Purchased <span class="lbl-sub">(Kitna liya)</span></label>
+            <input type="number" id="qpStock" placeholder="e.g. 50" min="0" step="1" value="0" />
+          </div>
+          <div class="field field-submit">
+            <button type="button" id="btnSaveQuickProd" class="btn btn-primary btn-block">Save Product</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card sheet-card">
+        <div class="product-cards-grid" id="productSummaryGrid"></div>
+      </section>
+    </main>
+
+    <!-- ==================== PAGE 4: MANAGE / SETTINGS ==================== -->
+    <main id="pageSettings" class="app-page hidden">
+      <section class="card settings-panel">
+        <div class="settings-grid">
+          <div class="settings-box">
+            <h3>Edit Products &amp; Stock (₹)</h3>
+            <p class="hint">Update Buy Price, Sale Price, ya Qty Liya.</p>
+            <div id="settingsProductList" class="settings-product-list"></div>
+          </div>
+
+          <div class="settings-box">
+            <h3>Saved Customers</h3>
+            <p class="hint">Add regular customers for 1-tap selection.</p>
+            <div class="customer-add-row">
+              <input type="text" id="newCustomerInput" placeholder="Enter customer name..." maxlength="40" />
+              <button type="button" id="btnAddCustomer" class="btn btn-primary btn-sm">+ Add</button>
+            </div>
+            <div id="settingsCustomerList" class="chip-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
 
     <!-- Receive Payment Modal (Minus from Balance) -->
     <div id="payModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
@@ -421,13 +419,8 @@
       </div>
     </div>
 
-    <!-- Tab 3: Product Breakdown -->
-    <section id="tabProducts" class="card sheet-card hidden">
-      <div class="product-cards-grid" id="productSummaryGrid"></div>
-    </section>
-
     <footer class="footer">
-      <span>Data is saved automatically in your browser.</span>
+      <span>Data is saved automatically in your browser &amp; Firebase cloud.</span>
       <button type="button" id="btnClearAll" class="btn-link-danger">Clear All Data</button>
     </footer>
   </div>

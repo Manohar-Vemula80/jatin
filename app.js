@@ -13,7 +13,7 @@
   };
 
   let state = loadState();
-  let activeTab = 'sheet';
+  let activePage = 'sheet';
   let selectedCustomer = null;
   let db = null;
   let businessRef = null;
@@ -21,11 +21,15 @@
 
   const el = {
     syncStatus: document.getElementById('syncStatus'),
-    settingsPanel: document.getElementById('settingsPanel'),
-    btnSettingsToggle: document.getElementById('btnSettingsToggle'),
-    btnTopAddProduct: document.getElementById('btnTopAddProduct'),
-    quickAddProductBox: document.getElementById('quickAddProductBox'),
-    btnCloseQuickProd: document.getElementById('btnCloseQuickProd'),
+    btnExportCsv: document.getElementById('btnExportCsv'),
+    btnMenuOpen: document.getElementById('btnMenuOpen'),
+    btnMenuClose: document.getElementById('btnMenuClose'),
+    sideDrawerBackdrop: document.getElementById('sideDrawerBackdrop'),
+    pageSheet: document.getElementById('pageSheet'),
+    pageCustomers: document.getElementById('pageCustomers'),
+    pageProducts: document.getElementById('pageProducts'),
+    pageSettings: document.getElementById('pageSettings'),
+
     qpName: document.getElementById('qpName'),
     qpBuy: document.getElementById('qpBuy'),
     qpSale: document.getElementById('qpSale'),
@@ -33,12 +37,6 @@
     qpPerPcs: document.getElementById('qpPerPcs'),
     qpTotalCost: document.getElementById('qpTotalCost'),
     btnSaveQuickProd: document.getElementById('btnSaveQuickProd'),
-    btnExportCsv: document.getElementById('btnExportCsv'),
-    newProductName: document.getElementById('newProductName'),
-    newProductBuy: document.getElementById('newProductBuy'),
-    newProductSale: document.getElementById('newProductSale'),
-    newProductStock: document.getElementById('newProductStock'),
-    btnAddProduct: document.getElementById('btnAddProduct'),
     settingsProductList: document.getElementById('settingsProductList'),
     newCustomerInput: document.getElementById('newCustomerInput'),
     btnAddCustomer: document.getElementById('btnAddCustomer'),
@@ -84,9 +82,6 @@
     filterProduct: document.getElementById('filterProduct'),
     filterStatus: document.getElementById('filterStatus'),
 
-    tabSheet: document.getElementById('tabSheet'),
-    tabCustomers: document.getElementById('tabCustomers'),
-    tabProducts: document.getElementById('tabProducts'),
     sheetBody: document.getElementById('sheetBody'),
     mobileCards: document.getElementById('mobileCards'),
     emptyState: document.getElementById('emptyState'),
@@ -921,18 +916,28 @@
     syncPaidAmountWithStatus();
   }
 
+  function closeSideDrawer() {
+    el.sideDrawerBackdrop.classList.add('hidden');
+  }
+
+  function navigateTo(pageName) {
+    activePage = pageName;
+    document.querySelectorAll('.nav-item').forEach((b) => {
+      b.classList.toggle('active', b.dataset.page === pageName);
+    });
+    el.pageSheet.classList.toggle('hidden', pageName !== 'sheet');
+    el.pageCustomers.classList.toggle('hidden', pageName !== 'customers');
+    el.pageProducts.classList.toggle('hidden', pageName !== 'products');
+    el.pageSettings.classList.toggle('hidden', pageName !== 'settings');
+    el.btnExportCsv.classList.toggle('hidden', pageName === 'customers');
+    closeSideDrawer();
+  }
+
   function updateQuickProdPreview() {
     const buy = Number(el.qpBuy.value) || 0;
     const stock = Number(el.qpStock.value) || 0;
     el.qpPerPcs.textContent = formatMoney(buy);
     el.qpTotalCost.textContent = formatMoney(buy * stock);
-  }
-
-  function openQuickProductBox() {
-    el.quickAddProductBox.classList.remove('hidden');
-    updateQuickProdPreview();
-    el.qpName.focus();
-    el.quickAddProductBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function addOrUpdateProduct(nameInput, buyInput, saleInput, stockInput) {
@@ -974,35 +979,33 @@
     return true;
   }
 
-  // Event Listeners
-  el.btnSettingsToggle.addEventListener('click', () => {
-    el.settingsPanel.classList.toggle('hidden');
+  // Side Drawer & Navigation Events
+  el.btnMenuOpen.addEventListener('click', () => {
+    el.sideDrawerBackdrop.classList.remove('hidden');
+  });
+  el.btnMenuClose.addEventListener('click', closeSideDrawer);
+  el.sideDrawerBackdrop.addEventListener('click', (e) => {
+    if (e.target === el.sideDrawerBackdrop) closeSideDrawer();
   });
 
-  el.btnTopAddProduct.addEventListener('click', () => {
-    if (el.quickAddProductBox.classList.contains('hidden')) {
-      openQuickProductBox();
-    } else {
-      el.quickAddProductBox.classList.add('hidden');
-    }
-  });
-
-  el.btnCloseQuickProd.addEventListener('click', () => {
-    el.quickAddProductBox.classList.add('hidden');
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      navigateTo(btn.dataset.page);
+    });
   });
 
   [el.qpBuy, el.qpStock].forEach((inp) => inp.addEventListener('input', updateQuickProdPreview));
 
   el.btnSaveQuickProd.addEventListener('click', () => {
     if (addOrUpdateProduct(el.qpName, el.qpBuy, el.qpSale, el.qpStock)) {
-      el.quickAddProductBox.classList.add('hidden');
+      updateQuickProdPreview();
     }
   });
 
-  el.btnQuickNewProd.addEventListener('click', openQuickProductBox);
-
-  el.btnAddProduct.addEventListener('click', () => {
-    addOrUpdateProduct(el.newProductName, el.newProductBuy, el.newProductSale, el.newProductStock);
+  el.btnQuickNewProd.addEventListener('click', () => {
+    navigateTo('products');
+    updateQuickProdPreview();
+    el.qpName.focus();
   });
 
   el.settingsProductList.addEventListener('change', (e) => {
@@ -1396,21 +1399,6 @@
   [el.filterSearch, el.filterCustomer, el.filterProduct, el.filterStatus].forEach((ctrl) => {
     ctrl.addEventListener('input', renderSheet);
     ctrl.addEventListener('change', renderSheet);
-  });
-
-  // Tabs
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeTab = btn.dataset.tab;
-      document.querySelectorAll('.tab-btn').forEach((b) => {
-        const isAct = b === btn;
-        b.classList.toggle('active', isAct);
-        b.setAttribute('aria-selected', String(isAct));
-      });
-      el.tabSheet.classList.toggle('hidden', activeTab !== 'sheet');
-      el.tabCustomers.classList.toggle('hidden', activeTab !== 'customers');
-      el.tabProducts.classList.toggle('hidden', activeTab !== 'products');
-    });
   });
 
   // Export CSV
