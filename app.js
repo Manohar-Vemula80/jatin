@@ -14,6 +14,7 @@
 
   let state = loadState();
   let activeTab = 'sheet';
+  let selectedCustomer = null;
   let db = null;
   let businessRef = null;
   let entriesColRef = null;
@@ -97,7 +98,32 @@
     footPaid: document.getElementById('footPaid'),
     footBalance: document.getElementById('footBalance'),
 
-    customerSummaryBody: document.getElementById('customerSummaryBody'),
+    customerListView: document.getElementById('customerListView'),
+    custMenuSearch: document.getElementById('custMenuSearch'),
+    customerNameCards: document.getElementById('customerNameCards'),
+    customerDetailView: document.getElementById('customerDetailView'),
+    btnBackToCustomers: document.getElementById('btnBackToCustomers'),
+    custDetailName: document.getElementById('custDetailName'),
+    btnCustReceivePay: document.getElementById('btnCustReceivePay'),
+    cdTotalBill: document.getElementById('cdTotalBill'),
+    cdTotalPaid: document.getElementById('cdTotalPaid'),
+    cdTotalBalance: document.getElementById('cdTotalBalance'),
+    cdSalesBody: document.getElementById('cdSalesBody'),
+    cdPaymentsBody: document.getElementById('cdPaymentsBody'),
+
+    payModal: document.getElementById('payModal'),
+    btnClosePayModal: document.getElementById('btnClosePayModal'),
+    btnCancelPayModal: document.getElementById('btnCancelPayModal'),
+    payModalForm: document.getElementById('payModalForm'),
+    pmCustomer: document.getElementById('pmCustomer'),
+    pmOldBalance: document.getElementById('pmOldBalance'),
+    pmNewBalance: document.getElementById('pmNewBalance'),
+    pmTargetCustomer: document.getElementById('pmTargetCustomer'),
+    pmTargetEntryId: document.getElementById('pmTargetEntryId'),
+    pmDate: document.getElementById('pmDate'),
+    pmAmount: document.getElementById('pmAmount'),
+    pmNote: document.getElementById('pmNote'),
+
     productSummaryGrid: document.getElementById('productSummaryGrid'),
     btnClearAll: document.getElementById('btnClearAll'),
   };
@@ -312,6 +338,15 @@
 
     const balance = Math.max(0, totalSale - paidAmount);
     return { totalCost, totalSale, profit, paidAmount, balance };
+  }
+
+  function getEntryPayments(entry) {
+    if (Array.isArray(entry.payments)) return entry.payments;
+    const { paidAmount } = calcEntry(entry);
+    if (paidAmount > 0) {
+      return [{ id: 'init', date: entry.date, amount: paidAmount, note: 'Initial' }];
+    }
+    return [];
   }
 
   function getFilteredEntries() {
@@ -610,6 +645,7 @@
               </button>
             </td>
             <td class="actions-col">
+              ${balance > 0 ? `<button type="button" class="btn-icon pay" data-receive-entry="${item.id}" title="Paisa Jama (Minus Balance)">+₹</button>` : ''}
               <button type="button" class="btn-icon" data-edit="${item.id}" title="Edit">&#9998;</button>
               <button type="button" class="btn-icon del" data-delete="${item.id}" title="Delete">&#128465;</button>
             </td>
@@ -657,6 +693,7 @@
                 ${escapeHtml(item.status)} (tap to settle)
               </button>
               <div class="m-card-actions">
+                ${balance > 0 ? `<button type="button" class="btn-icon pay" data-receive-entry="${item.id}">+₹ Jama</button>` : ''}
                 <button type="button" class="btn-icon" data-edit="${item.id}">Edit</button>
                 <button type="button" class="btn-icon del" data-delete="${item.id}">Delete</button>
               </div>
@@ -667,50 +704,124 @@
   }
 
   function renderCustomerSummary() {
+    if (selectedCustomer) {
+      renderCustomerDetail(selectedCustomer);
+      return;
+    }
+
+    el.customerListView.classList.remove('hidden');
+    el.customerDetailView.classList.add('hidden');
+
     const map = new Map();
+    for (const c of state.customers) {
+      map.set(c, { name: c, count: 0, sale: 0, paid: 0, balance: 0 });
+    }
     for (const item of state.entries) {
       const name = item.customer;
       if (!map.has(name)) {
-        map.set(name, { name, count: 0, qty: 0, products: new Map(), cost: 0, sale: 0, profit: 0, paid: 0, balance: 0 });
+        map.set(name, { name, count: 0, sale: 0, paid: 0, balance: 0 });
       }
       const rec = map.get(name);
-      const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
-      const qty = Number(item.qty) || 0;
+      const { totalSale, paidAmount, balance } = calcEntry(item);
       rec.count += 1;
-      rec.qty += qty;
-      rec.products.set(item.product, (rec.products.get(item.product) || 0) + qty);
-      rec.cost += totalCost;
       rec.sale += totalSale;
-      rec.profit += profit;
       rec.paid += paidAmount;
       rec.balance += balance;
     }
 
-    const list = Array.from(map.values()).sort((a, b) => b.profit - a.profit);
+    const q = (el.custMenuSearch?.value || '').trim().toLowerCase();
+    const list = Array.from(map.values())
+      .filter((r) => !q || r.name.toLowerCase().includes(q))
+      .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+
     if (!list.length) {
-      el.customerSummaryBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">No customer entries yet.</td></tr>';
+      el.customerNameCards.innerHTML = '<p class="hint">No customers found.</p>';
       return;
     }
 
-    el.customerSummaryBody.innerHTML = list
-      .map((r) => {
-        const prodText = Array.from(r.products.entries())
-          .map(([p, q]) => `${escapeHtml(p)}: ${q}`)
-          .join(', ');
-        return `
-        <tr>
-          <td><strong>${escapeHtml(r.name)}</strong></td>
-          <td class="num">${r.count}</td>
-          <td class="num">${r.qty}</td>
-          <td>${prodText}</td>
-          <td class="num">${formatMoney(r.cost)}</td>
-          <td class="num">${formatMoney(r.sale)}</td>
-          <td class="num ${r.profit >= 0 ? 'profit-pos' : 'profit-neg'}">${formatMoney(r.profit)}</td>
-          <td class="num">${formatMoney(r.paid)}</td>
-          <td class="num ${r.balance > 0 ? 'balance-due' : ''}">${formatMoney(r.balance)}</td>
-        </tr>`;
-      })
+    el.customerNameCards.innerHTML = list
+      .map(
+        (r) => `
+        <button type="button" class="cust-name-card" data-open-customer="${escapeHtml(r.name)}">
+          <div>
+            <div class="cust-card-name">${escapeHtml(r.name)}</div>
+            <div class="cust-card-meta">${r.count} ${r.count === 1 ? 'bill' : 'bills'} &bull; Total: ${formatMoney(r.sale)}</div>
+          </div>
+          <div class="cust-card-bal">
+            <strong class="${r.balance > 0 ? 'balance-due' : 'profit-pos'}">${formatMoney(r.balance)}</strong>
+            <small>${r.balance > 0 ? 'Baki Hai' : 'Clear'}</small>
+          </div>
+        </button>`
+      )
       .join('');
+  }
+
+  function renderCustomerDetail(name) {
+    el.customerListView.classList.add('hidden');
+    el.customerDetailView.classList.remove('hidden');
+    el.custDetailName.textContent = name;
+
+    const custEntries = state.entries
+      .filter((e) => e.customer.toLowerCase() === name.toLowerCase())
+      .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+
+    let totalBill = 0;
+    let totalPaid = 0;
+    let totalBalance = 0;
+    const allPayments = [];
+
+    el.cdSalesBody.innerHTML = custEntries.length
+      ? custEntries
+          .map((item) => {
+            const { totalSale, paidAmount, balance } = calcEntry(item);
+            totalBill += totalSale;
+            totalPaid += paidAmount;
+            totalBalance += balance;
+
+            for (const p of getEntryPayments(item)) {
+              allPayments.push({
+                date: p.date,
+                ref: `${item.product} (${item.qty} pcs)`,
+                amount: Number(p.amount) || 0,
+                note: p.note || '',
+              });
+            }
+
+            return `
+              <tr>
+                <td>${escapeHtml(item.date)}</td>
+                <td><span class="badge ${productBadgeClass(item.product)}">${escapeHtml(item.product)}</span></td>
+                <td class="num">${item.qty}</td>
+                <td class="num">${formatMoney(item.saleRate)}</td>
+                <td class="num">${formatMoney(totalSale)}</td>
+                <td class="num">${formatMoney(paidAmount)}</td>
+                <td class="num ${balance > 0 ? 'balance-due' : ''}">${formatMoney(balance)}</td>
+                <td><span class="badge ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span></td>
+              </tr>`;
+          })
+          .join('')
+      : '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px;">Abhi koi maal nahi diya hai.</td></tr>';
+
+    allPayments.sort((a, b) => b.date.localeCompare(a.date));
+    el.cdPaymentsBody.innerHTML = allPayments.length
+      ? allPayments
+          .map(
+            (p) => `
+            <tr>
+              <td>${escapeHtml(p.date)}</td>
+              <td>${escapeHtml(p.ref)}</td>
+              <td class="num profit-pos">${formatMoney(p.amount)}</td>
+              <td>${p.note ? escapeHtml(p.note) : '—'}</td>
+            </tr>`
+          )
+          .join('')
+      : '<tr><td colspan="4" style="text-align:center;color:#64748b;padding:18px;">Abhi koi payment history nahi hai.</td></tr>';
+
+    el.cdTotalBill.textContent = formatMoney(totalBill);
+    el.cdTotalPaid.textContent = formatMoney(totalPaid);
+    el.cdTotalBalance.textContent = formatMoney(totalBalance);
+    el.cdTotalBalance.className = totalBalance > 0 ? 'balance-due' : 'profit-pos';
+    el.btnCustReceivePay.disabled = totalBalance <= 0;
   }
 
   function renderProductSummary() {
@@ -1037,9 +1148,28 @@
       else if (paidAmount === 0 && totalSale > 0) status = 'Pending';
     }
 
+    const entryDate = el.entryDate.value || todayISO();
+    const existingEntry = el.editingId.value
+      ? state.entries.find((item) => item.id === el.editingId.value)
+      : null;
+
+    let payments;
+    if (existingEntry) {
+      payments = getEntryPayments(existingEntry);
+      if (paidAmount === 0) {
+        payments = [];
+      } else if (!payments.length) {
+        payments = [{ id: `${Date.now()}`, date: entryDate, amount: paidAmount, note: 'Initial' }];
+      }
+    } else {
+      payments = paidAmount > 0
+        ? [{ id: `${Date.now()}`, date: entryDate, amount: paidAmount, note: 'Initial' }]
+        : [];
+    }
+
     const entryData = {
       id: el.editingId.value || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      date: el.entryDate.value || todayISO(),
+      date: entryDate,
       customer,
       product,
       qty,
@@ -1047,8 +1177,9 @@
       saleRate,
       status,
       paidAmount,
+      payments,
       note: el.entryNote.value.trim(),
-      createdAt: new Date().toISOString(),
+      createdAt: existingEntry ? existingEntry.createdAt : new Date().toISOString(),
     };
 
     let settingsChanged = false;
@@ -1080,8 +1211,120 @@
 
   el.btnCancelEdit.addEventListener('click', resetForm);
 
+  // Receive Payment Modal (Minus from Balance)
+  let modalOldBalance = 0;
+
+  function openPayModal({ customer, entryId = '' }) {
+    let oldBal = 0;
+    if (entryId) {
+      const item = state.entries.find((x) => x.id === entryId);
+      if (!item) return;
+      oldBal = calcEntry(item).balance;
+      customer = item.customer;
+    } else {
+      for (const item of state.entries) {
+        if (item.customer.toLowerCase() === customer.toLowerCase()) {
+          oldBal += calcEntry(item).balance;
+        }
+      }
+    }
+
+    if (oldBal <= 0) {
+      alert('Is customer ka koi balance baki nahi hai.');
+      return;
+    }
+
+    modalOldBalance = oldBal;
+    el.pmTargetCustomer.value = customer;
+    el.pmTargetEntryId.value = entryId;
+    el.pmCustomer.textContent = customer;
+    el.pmOldBalance.textContent = formatMoney(oldBal);
+    el.pmDate.value = todayISO();
+    el.pmAmount.value = '';
+    el.pmAmount.max = String(oldBal);
+    el.pmNote.value = '';
+    el.pmNewBalance.textContent = formatMoney(oldBal);
+    el.payModal.classList.remove('hidden');
+    el.pmAmount.focus();
+  }
+
+  function closePayModal() {
+    el.payModal.classList.add('hidden');
+  }
+
+  el.pmAmount.addEventListener('input', () => {
+    const amt = Math.max(0, parseFloat(el.pmAmount.value) || 0);
+    const nextBal = Math.max(0, modalOldBalance - amt);
+    el.pmNewBalance.textContent = formatMoney(nextBal);
+  });
+
+  el.btnClosePayModal.addEventListener('click', closePayModal);
+  el.btnCancelPayModal.addEventListener('click', closePayModal);
+  el.payModal.addEventListener('click', (e) => {
+    if (e.target === el.payModal) closePayModal();
+  });
+
+  el.payModalForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const customer = el.pmTargetCustomer.value;
+    const entryId = el.pmTargetEntryId.value;
+    const payDate = el.pmDate.value || todayISO();
+    const note = el.pmNote.value.trim() || 'Payment';
+    let remainingToApply = parseFloat(el.pmAmount.value) || 0;
+
+    if (remainingToApply <= 0) return;
+
+    const targets = entryId
+      ? state.entries.filter((x) => x.id === entryId)
+      : state.entries
+          .filter((x) => x.customer.toLowerCase() === customer.toLowerCase() && calcEntry(x).balance > 0)
+          .sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+
+    for (const item of targets) {
+      if (remainingToApply <= 0) break;
+      const { totalSale, paidAmount, balance } = calcEntry(item);
+      if (balance <= 0) continue;
+
+      const apply = Math.min(balance, remainingToApply);
+      const newPaid = paidAmount + apply;
+      const payments = [...getEntryPayments(item), { id: `${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, date: payDate, amount: apply, note }];
+
+      item.paidAmount = newPaid;
+      item.payments = payments;
+      item.status = newPaid >= totalSale ? 'Paid' : 'Balance';
+      remainingToApply -= apply;
+      syncEntryToCloud(item);
+    }
+
+    saveState();
+    closePayModal();
+    renderAll();
+  });
+
+  // Customer Menu Events
+  el.custMenuSearch.addEventListener('input', renderCustomerSummary);
+  el.customerNameCards.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-customer]');
+    if (!btn) return;
+    selectedCustomer = btn.dataset.openCustomer;
+    renderCustomerSummary();
+  });
+  el.btnBackToCustomers.addEventListener('click', () => {
+    selectedCustomer = null;
+    renderCustomerSummary();
+  });
+  el.btnCustReceivePay.addEventListener('click', () => {
+    if (selectedCustomer) openPayModal({ customer: selectedCustomer });
+  });
+
   // Delegated actions for Sheet Table & Mobile Cards
   function handleSheetClick(e) {
+    const payBtn = e.target.closest('[data-receive-entry]');
+    if (payBtn) {
+      openPayModal({ entryId: payBtn.dataset.receiveEntry });
+      return;
+    }
+
     const toggleBtn = e.target.closest('[data-toggle-status]');
     if (toggleBtn) {
       const item = state.entries.find((x) => x.id === toggleBtn.dataset.toggleStatus);
@@ -1090,9 +1333,17 @@
         if (item.status === 'Paid') {
           item.status = 'Pending';
           item.paidAmount = 0;
+          item.payments = [];
         } else {
+          const { balance } = calcEntry(item);
           item.status = 'Paid';
           item.paidAmount = totalSale;
+          if (balance > 0) {
+            item.payments = [
+              ...getEntryPayments(item),
+              { id: `${Date.now()}`, date: todayISO(), amount: balance, note: 'Settled' },
+            ];
+          }
         }
         saveState();
         syncEntryToCloud(item);
@@ -1222,6 +1473,7 @@
   el.btnClearAll.addEventListener('click', () => {
     if (!confirm('Are you sure you want to delete ALL entries and reset defaults?')) return;
     clearAllFromCloud();
+    selectedCustomer = null;
     state = structuredClone(DEFAULT_STATE);
     saveState();
     resetForm();
