@@ -1,0 +1,1235 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'business_profit_sheet_v1';
+
+  const DEFAULT_STATE = {
+    products: [
+      { name: 'Low', buy: 80, sale: '', stock: 0 },
+      { name: 'High', buy: 85, sale: '', stock: 0 },
+    ],
+    customers: ['Manohar', 'Rahul', 'Jatin'],
+    entries: [],
+  };
+
+  let state = loadState();
+  let activeTab = 'sheet';
+  let db = null;
+  let businessRef = null;
+  let entriesColRef = null;
+
+  const el = {
+    syncStatus: document.getElementById('syncStatus'),
+    settingsPanel: document.getElementById('settingsPanel'),
+    btnSettingsToggle: document.getElementById('btnSettingsToggle'),
+    btnTopAddProduct: document.getElementById('btnTopAddProduct'),
+    quickAddProductBox: document.getElementById('quickAddProductBox'),
+    btnCloseQuickProd: document.getElementById('btnCloseQuickProd'),
+    qpName: document.getElementById('qpName'),
+    qpBuy: document.getElementById('qpBuy'),
+    qpSale: document.getElementById('qpSale'),
+    qpStock: document.getElementById('qpStock'),
+    qpPerPcs: document.getElementById('qpPerPcs'),
+    qpTotalCost: document.getElementById('qpTotalCost'),
+    btnSaveQuickProd: document.getElementById('btnSaveQuickProd'),
+    btnExportCsv: document.getElementById('btnExportCsv'),
+    newProductName: document.getElementById('newProductName'),
+    newProductBuy: document.getElementById('newProductBuy'),
+    newProductSale: document.getElementById('newProductSale'),
+    newProductStock: document.getElementById('newProductStock'),
+    btnAddProduct: document.getElementById('btnAddProduct'),
+    settingsProductList: document.getElementById('settingsProductList'),
+    newCustomerInput: document.getElementById('newCustomerInput'),
+    btnAddCustomer: document.getElementById('btnAddCustomer'),
+    settingsCustomerList: document.getElementById('settingsCustomerList'),
+
+    kpiTotalProfit: document.getElementById('kpiTotalProfit'),
+    kpiMargin: document.getElementById('kpiMargin'),
+    kpiTotalSale: document.getElementById('kpiTotalSale'),
+    kpiEntryCount: document.getElementById('kpiEntryCount'),
+    kpiTotalCost: document.getElementById('kpiTotalCost'),
+    kpiReceivedTotal: document.getElementById('kpiReceivedTotal'),
+    kpiTotalBalance: document.getElementById('kpiTotalBalance'),
+    kpiQtySplit: document.getElementById('kpiQtySplit'),
+
+    formTitle: document.getElementById('formTitle'),
+    entryForm: document.getElementById('entryForm'),
+    editingId: document.getElementById('editingId'),
+    stockAlertBanner: document.getElementById('stockAlertBanner'),
+    entryDate: document.getElementById('entryDate'),
+    entryCustomer: document.getElementById('entryCustomer'),
+    customerDatalist: document.getElementById('customerDatalist'),
+    quickCustomerChips: document.getElementById('quickCustomerChips'),
+    entryProduct: document.getElementById('entryProduct'),
+    productDatalist: document.getElementById('productDatalist'),
+    quickProductChips: document.getElementById('quickProductChips'),
+    btnQuickNewProd: document.getElementById('btnQuickNewProd'),
+    entryQty: document.getElementById('entryQty'),
+    entryBuyRate: document.getElementById('entryBuyRate'),
+    entrySaleRate: document.getElementById('entrySaleRate'),
+    entryStatus: document.getElementById('entryStatus'),
+    entryPaidAmount: document.getElementById('entryPaidAmount'),
+    entryNote: document.getElementById('entryNote'),
+    btnSubmitEntry: document.getElementById('btnSubmitEntry'),
+    btnCancelEdit: document.getElementById('btnCancelEdit'),
+
+    prevCost: document.getElementById('prevCost'),
+    prevSale: document.getElementById('prevSale'),
+    prevProfit: document.getElementById('prevProfit'),
+    prevBalance: document.getElementById('prevBalance'),
+
+    filterSearch: document.getElementById('filterSearch'),
+    filterCustomer: document.getElementById('filterCustomer'),
+    filterProduct: document.getElementById('filterProduct'),
+    filterStatus: document.getElementById('filterStatus'),
+
+    tabSheet: document.getElementById('tabSheet'),
+    tabCustomers: document.getElementById('tabCustomers'),
+    tabProducts: document.getElementById('tabProducts'),
+    sheetBody: document.getElementById('sheetBody'),
+    mobileCards: document.getElementById('mobileCards'),
+    emptyState: document.getElementById('emptyState'),
+    sheetTotalsRow: document.getElementById('sheetTotalsRow'),
+    footQty: document.getElementById('footQty'),
+    footCost: document.getElementById('footCost'),
+    footSale: document.getElementById('footSale'),
+    footProfit: document.getElementById('footProfit'),
+    footPaid: document.getElementById('footPaid'),
+    footBalance: document.getElementById('footBalance'),
+
+    customerSummaryBody: document.getElementById('customerSummaryBody'),
+    productSummaryGrid: document.getElementById('productSummaryGrid'),
+    btnClearAll: document.getElementById('btnClearAll'),
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULT_STATE);
+      const parsed = JSON.parse(raw);
+
+      let products;
+      if (Array.isArray(parsed?.products) && parsed.products.length) {
+        products = parsed.products;
+      } else if (parsed?.rates) {
+        // Migrate v1 rates object to products array
+        products = [
+          { name: 'Low', buy: parsed.rates.Low?.buy ?? 80, sale: parsed.rates.Low?.sale ?? '' },
+          { name: 'High', buy: parsed.rates.High?.buy ?? 85, sale: parsed.rates.High?.sale ?? '' },
+        ];
+      } else {
+        products = structuredClone(DEFAULT_STATE.products);
+      }
+
+      return {
+        products,
+        customers: Array.isArray(parsed?.customers) && parsed.customers.length
+          ? parsed.customers
+          : [...DEFAULT_STATE.customers],
+        entries: Array.isArray(parsed?.entries) ? parsed.entries : [],
+      };
+    } catch {
+      return structuredClone(DEFAULT_STATE);
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function setSyncBadge(text, cls) {
+    if (!el.syncStatus) return;
+    el.syncStatus.textContent = text;
+    el.syncStatus.className = `sync-badge ${cls}`;
+  }
+
+  function syncSettingsToCloud() {
+    if (!businessRef) return;
+    businessRef.set(
+      { products: state.products, customers: state.customers },
+      { merge: true }
+    ).catch((err) => {
+      console.error('Firestore settings sync error:', err);
+      setSyncBadge('Sync Error', 'sync-err');
+    });
+  }
+
+  function syncEntryToCloud(entry) {
+    if (!entriesColRef) return;
+    entriesColRef.doc(entry.id).set(entry).catch((err) => {
+      console.error('Firestore entry sync error:', err);
+      setSyncBadge('Sync Error', 'sync-err');
+    });
+  }
+
+  function deleteEntryFromCloud(id) {
+    if (!entriesColRef) return;
+    entriesColRef.doc(id).delete().catch((err) => {
+      console.error('Firestore delete error:', err);
+      setSyncBadge('Sync Error', 'sync-err');
+    });
+  }
+
+  function clearAllFromCloud() {
+    if (!entriesColRef || !businessRef) return;
+    const batch = db.batch();
+    for (const e of state.entries) {
+      batch.delete(entriesColRef.doc(e.id));
+    }
+    batch.set(businessRef, {
+      products: DEFAULT_STATE.products,
+      customers: DEFAULT_STATE.customers,
+    });
+    batch.commit().catch((err) => console.error('Firestore clear error:', err));
+  }
+
+  function initFirebase() {
+    const cfg = window.FIREBASE_CONFIG;
+    if (!window.firebase || !cfg || !cfg.apiKey || cfg.apiKey === 'YOUR_API_KEY') {
+      setSyncBadge('Local Only (Add Firebase)', 'sync-local');
+      return;
+    }
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(cfg);
+      }
+      db = firebase.firestore();
+      db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+
+      businessRef = db.collection('businesses').doc('main');
+      entriesColRef = businessRef.collection('entries');
+
+      setSyncBadge('Connecting...', 'sync-local');
+
+      let seededEntries = false;
+
+      businessRef.onSnapshot(
+        (doc) => {
+          if (doc.exists) {
+            const data = doc.data();
+            if (Array.isArray(data.products) && data.products.length) {
+              state.products = data.products;
+            }
+            if (Array.isArray(data.customers) && data.customers.length) {
+              state.customers = data.customers;
+            }
+            saveState();
+            renderAll();
+          } else {
+            // First-time cloud setup: upload local products & customers
+            syncSettingsToCloud();
+          }
+          setSyncBadge('Live Synced', 'sync-live');
+        },
+        (err) => {
+          console.error('Firestore settings listener error:', err);
+          setSyncBadge('Sync Error', 'sync-err');
+        }
+      );
+
+      entriesColRef.onSnapshot(
+        (snap) => {
+          if (snap.empty && !seededEntries && state.entries.length > 0) {
+            seededEntries = true;
+            const batch = db.batch();
+            for (const entry of state.entries) {
+              batch.set(entriesColRef.doc(entry.id), entry);
+            }
+            batch.commit().catch((err) => console.error('Initial upload error:', err));
+            return;
+          }
+          seededEntries = true;
+          state.entries = snap.docs.map((d) => d.data());
+          saveState();
+          renderAll();
+          setSyncBadge('Live Synced', 'sync-live');
+        },
+        (err) => {
+          console.error('Firestore entries listener error:', err);
+          setSyncBadge('Sync Error', 'sync-err');
+        }
+      );
+    } catch (err) {
+      console.error('Firebase init failed:', err);
+      setSyncBadge('Sync Error', 'sync-err');
+    }
+  }
+
+  function todayISO() {
+    const d = new Date();
+    const off = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - off * 60000);
+    return local.toISOString().slice(0, 10);
+  }
+
+  function formatMoney(num) {
+    const n = Number(num) || 0;
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(n);
+    const formatted = Number.isInteger(abs)
+      ? abs.toLocaleString('en-IN')
+      : abs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${sign}₹${formatted}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function productBadgeClass(name) {
+    const lower = String(name).toLowerCase();
+    if (lower === 'low') return 'badge-low';
+    if (lower === 'high') return 'badge-high';
+    return 'badge-custom';
+  }
+
+  function statusBadgeClass(status) {
+    if (status === 'Paid') return 'badge-paid';
+    if (status === 'Balance') return 'badge-balance';
+    return 'badge-pending';
+  }
+
+  function calcEntry(entry) {
+    const qty = Number(entry.qty) || 0;
+    const buyRate = Number(entry.buyRate) || 0;
+    const saleRate = Number(entry.saleRate) || 0;
+    const totalCost = qty * buyRate;
+    const totalSale = qty * saleRate;
+    const profit = totalSale - totalCost;
+
+    let paidAmount;
+    if (entry.paidAmount !== undefined && entry.paidAmount !== null && entry.paidAmount !== '') {
+      paidAmount = Math.max(0, Number(entry.paidAmount) || 0);
+    } else {
+      paidAmount = entry.status === 'Paid' ? totalSale : 0;
+    }
+
+    const balance = Math.max(0, totalSale - paidAmount);
+    return { totalCost, totalSale, profit, paidAmount, balance };
+  }
+
+  function getFilteredEntries() {
+    const search = el.filterSearch.value.trim().toLowerCase();
+    const cust = el.filterCustomer.value;
+    const prod = el.filterProduct.value;
+    const status = el.filterStatus.value;
+
+    return state.entries
+      .filter((item) => {
+        if (cust !== 'ALL' && item.customer !== cust) return false;
+        if (prod !== 'ALL' && item.product !== prod) return false;
+        if (status !== 'ALL' && item.status !== status) return false;
+        if (search) {
+          const hay = `${item.customer} ${item.product} ${item.note || ''} ${item.date}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  }
+
+  function syncPaidAmountWithStatus() {
+    const qty = Number(el.entryQty.value) || 0;
+    const sale = Number(el.entrySaleRate.value) || 0;
+    const totalSale = qty * sale;
+    const status = el.entryStatus.value;
+
+    if (status === 'Paid') {
+      el.entryPaidAmount.value = totalSale;
+      el.entryPaidAmount.readOnly = true;
+    } else if (status === 'Pending') {
+      el.entryPaidAmount.value = 0;
+      el.entryPaidAmount.readOnly = true;
+    } else {
+      el.entryPaidAmount.readOnly = false;
+    }
+    updateLivePreview();
+  }
+
+  function selectProduct(productName, applyDefaultRates = true) {
+    el.entryProduct.value = productName;
+    if (applyDefaultRates) {
+      const found = state.products.find((p) => p.name.toLowerCase() === productName.toLowerCase());
+      if (found) {
+        el.entryBuyRate.value = found.buy;
+        el.entrySaleRate.value = found.sale !== '' && found.sale !== null && found.sale !== undefined ? found.sale : '';
+      }
+    }
+    renderProductControls();
+    syncPaidAmountWithStatus();
+  }
+
+  function getStockStatus(productName, extraQty = 0) {
+    const prod = state.products.find((p) => p.name.toLowerCase() === productName.toLowerCase());
+    const purchased = prod ? Number(prod.stock) || 0 : 0;
+    const editId = el.editingId.value;
+    let sold = 0;
+    for (const e of state.entries) {
+      if (e.id === editId) continue;
+      if (e.product.toLowerCase() === productName.toLowerCase()) {
+        sold += Number(e.qty) || 0;
+      }
+    }
+    const remaining = purchased - sold;
+    const isOver = purchased > 0 && extraQty > remaining;
+    return { purchased, sold, remaining, isOver };
+  }
+
+  function updateStockAlertBanner() {
+    const prodName = el.entryProduct.value.trim();
+    const qty = Math.max(0, parseInt(el.entryQty.value, 10) || 0);
+    if (!prodName) {
+      el.stockAlertBanner.classList.add('hidden');
+      return;
+    }
+    const { purchased, sold, remaining, isOver } = getStockStatus(prodName, qty);
+    if (isOver) {
+      el.stockAlertBanner.textContent =
+        `⚠ Stock Alert: "${prodName}" sirf ${Math.max(0, remaining)} pcs bacha hai (Liya: ${purchased}, Becha: ${sold}). Aap ${qty} pcs bech rahe ho!`;
+      el.stockAlertBanner.classList.remove('hidden');
+    } else {
+      el.stockAlertBanner.classList.add('hidden');
+    }
+  }
+
+  function updateLivePreview() {
+    const qty = Number(el.entryQty.value) || 0;
+    const buy = Number(el.entryBuyRate.value) || 0;
+    const sale = Number(el.entrySaleRate.value) || 0;
+    const cost = qty * buy;
+    const totalSale = qty * sale;
+    const profit = totalSale - cost;
+    const paid = Number(el.entryPaidAmount.value) || 0;
+    const balance = Math.max(0, totalSale - paid);
+
+    el.prevCost.textContent = formatMoney(cost);
+    el.prevSale.textContent = formatMoney(totalSale);
+    el.prevProfit.textContent = formatMoney(profit);
+    el.prevProfit.className = profit >= 0 ? 'profit-pos' : 'profit-neg';
+    el.prevBalance.textContent = formatMoney(balance);
+    el.prevBalance.className = balance > 0 ? 'balance-due' : 'profit-pos';
+    updateStockAlertBanner();
+  }
+
+  function renderSettings() {
+    el.settingsProductList.innerHTML = state.products
+      .map(
+        (p, idx) => {
+          const stock = Number(p.stock) || 0;
+          const totalPurchase = stock * (Number(p.buy) || 0);
+          return `
+        <div class="prod-setting-item" data-prod-index="${idx}">
+          <span class="badge ${productBadgeClass(p.name)}">${escapeHtml(p.name)}</span>
+          <label>
+            Buy ₹
+            <input type="number" class="set-prod-buy" value="${escapeHtml(p.buy)}" min="0" step="0.01" />
+          </label>
+          <label>
+            Sale ₹
+            <input type="number" class="set-prod-sale" value="${escapeHtml(p.sale)}" min="0" step="0.01" placeholder="Sale" />
+          </label>
+          <label>
+            Qty Liya
+            <input type="number" class="set-prod-stock" value="${stock}" min="0" step="1" />
+          </label>
+          <span class="prod-cost-tag">Cost: <strong>${formatMoney(totalPurchase)}</strong></span>
+          <button type="button" class="btn-icon del" data-remove-product="${idx}" title="Remove product">&times;</button>
+        </div>`;
+        }
+      )
+      .join('');
+
+    el.settingsCustomerList.innerHTML = state.customers
+      .map(
+        (name) => `
+        <span class="chip">
+          ${escapeHtml(name)}
+          <button type="button" data-remove-customer="${escapeHtml(name)}" title="Remove">&times;</button>
+        </span>`
+      )
+      .join('');
+  }
+
+  function getSoldQtyMap() {
+    const map = new Map();
+    for (const e of state.entries) {
+      map.set(e.product, (map.get(e.product) || 0) + (Number(e.qty) || 0));
+    }
+    return map;
+  }
+
+  function renderProductControls() {
+    const currentProd = el.entryProduct.value.trim();
+    const soldMap = getSoldQtyMap();
+
+    el.productDatalist.innerHTML = state.products
+      .map((p) => `<option value="${escapeHtml(p.name)}"></option>`)
+      .join('');
+
+    el.quickProductChips.innerHTML = state.products
+      .map((p) => {
+        const active = p.name.toLowerCase() === currentProd.toLowerCase() ? 'active' : '';
+        const stock = Number(p.stock) || 0;
+        const sold = soldMap.get(p.name) || 0;
+        const rem = stock - sold;
+        const stockText = stock > 0 ? ` • Stock: ${rem}` : '';
+        const lowCls = stock > 0 && rem <= 0 ? 'chip-low-stock' : '';
+        return `<button type="button" class="quick-chip ${active} ${lowCls}" data-pick-product="${escapeHtml(p.name)}">${escapeHtml(p.name)} (₹${p.buy}${stockText})</button>`;
+      })
+      .join('');
+
+    const prevFilter = el.filterProduct.value;
+    const allProds = Array.from(
+      new Set([...state.products.map((p) => p.name), ...state.entries.map((e) => e.product)])
+    );
+    el.filterProduct.innerHTML =
+      '<option value="ALL">All Products</option>' +
+      allProds.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    if (allProds.includes(prevFilter)) {
+      el.filterProduct.value = prevFilter;
+    }
+  }
+
+  function renderCustomerControls() {
+    const currentCustomerVal = el.entryCustomer.value.trim();
+
+    el.customerDatalist.innerHTML = state.customers
+      .map((c) => `<option value="${escapeHtml(c)}"></option>`)
+      .join('');
+
+    el.quickCustomerChips.innerHTML = state.customers
+      .map((c) => {
+        const active = c.toLowerCase() === currentCustomerVal.toLowerCase() ? 'active' : '';
+        return `<button type="button" class="quick-chip ${active}" data-pick-customer="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
+      })
+      .join('');
+
+    const prevFilter = el.filterCustomer.value;
+    const allNames = Array.from(
+      new Set([...state.customers, ...state.entries.map((e) => e.customer)])
+    ).sort((a, b) => a.localeCompare(b));
+
+    el.filterCustomer.innerHTML =
+      '<option value="ALL">All Customers</option>' +
+      allNames.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+    if (allNames.includes(prevFilter)) {
+      el.filterCustomer.value = prevFilter;
+    }
+  }
+
+  function renderKPIs() {
+    let totalCost = 0;
+    let totalSale = 0;
+    let totalPaid = 0;
+    let totalBalance = 0;
+    let totalQty = 0;
+    const prodQtyMap = new Map();
+
+    for (const item of state.entries) {
+      const { totalCost: c, totalSale: s, paidAmount, balance } = calcEntry(item);
+      const q = Number(item.qty) || 0;
+      totalCost += c;
+      totalSale += s;
+      totalPaid += paidAmount;
+      totalBalance += balance;
+      totalQty += q;
+      prodQtyMap.set(item.product, (prodQtyMap.get(item.product) || 0) + q);
+    }
+
+    const totalProfit = totalSale - totalCost;
+    const margin = totalSale > 0 ? ((totalProfit / totalSale) * 100).toFixed(1) : '0.0';
+
+    el.kpiTotalProfit.textContent = formatMoney(totalProfit);
+    el.kpiTotalProfit.className = `kpi-value ${totalProfit >= 0 ? 'profit-pos' : 'profit-neg'}`;
+    el.kpiMargin.textContent = `${margin}% profit margin`;
+    el.kpiTotalSale.textContent = formatMoney(totalSale);
+    el.kpiEntryCount.textContent = `${state.entries.length} ${state.entries.length === 1 ? 'entry' : 'entries'}`;
+    el.kpiTotalCost.textContent = formatMoney(totalCost);
+    el.kpiReceivedTotal.textContent = `${formatMoney(totalPaid)} received`;
+    el.kpiTotalBalance.textContent = formatMoney(totalBalance);
+    el.kpiTotalBalance.className = `kpi-value ${totalBalance > 0 ? 'balance-due' : 'profit-pos'}`;
+
+    const splitParts = Array.from(prodQtyMap.entries()).map(([name, q]) => `${name}: ${q}`);
+    el.kpiQtySplit.textContent = splitParts.length ? `Qty (${totalQty}): ${splitParts.join(' • ')}` : 'Total Qty: 0';
+  }
+
+  function renderSheet() {
+    const rows = getFilteredEntries();
+    el.emptyState.classList.toggle('hidden', rows.length > 0);
+    el.sheetTotalsRow.classList.toggle('hidden', rows.length === 0);
+
+    let sumQty = 0;
+    let sumCost = 0;
+    let sumSale = 0;
+    let sumProfit = 0;
+    let sumPaid = 0;
+    let sumBalance = 0;
+
+    el.sheetBody.innerHTML = rows
+      .map((item, idx) => {
+        const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
+        const qty = Number(item.qty) || 0;
+        sumQty += qty;
+        sumCost += totalCost;
+        sumSale += totalSale;
+        sumProfit += profit;
+        sumPaid += paidAmount;
+        sumBalance += balance;
+
+        const prodBadge = productBadgeClass(item.product);
+        const statusBadge = statusBadgeClass(item.status);
+        const profitCls = profit >= 0 ? 'profit-pos' : 'profit-neg';
+
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(item.date)}</td>
+            <td>
+              <strong>${escapeHtml(item.customer)}</strong>
+              ${item.note ? `<span class="note-line" title="${escapeHtml(item.note)}">${escapeHtml(item.note)}</span>` : ''}
+            </td>
+            <td><span class="badge ${prodBadge}">${escapeHtml(item.product)}</span></td>
+            <td class="num">${qty}</td>
+            <td class="num">${formatMoney(item.buyRate)}</td>
+            <td class="num">${formatMoney(item.saleRate)}</td>
+            <td class="num">${formatMoney(totalCost)}</td>
+            <td class="num">${formatMoney(totalSale)}</td>
+            <td class="num ${profitCls}">${formatMoney(profit)}</td>
+            <td class="num">${formatMoney(paidAmount)}</td>
+            <td class="num ${balance > 0 ? 'balance-due' : ''}">${formatMoney(balance)}</td>
+            <td>
+              <button type="button" class="badge ${statusBadge}" data-toggle-status="${item.id}" title="Click to mark Paid / Pending">
+                ${escapeHtml(item.status)}
+              </button>
+            </td>
+            <td class="actions-col">
+              <button type="button" class="btn-icon" data-edit="${item.id}" title="Edit">&#9998;</button>
+              <button type="button" class="btn-icon del" data-delete="${item.id}" title="Delete">&#128465;</button>
+            </td>
+          </tr>`;
+      })
+      .join('');
+
+    el.footQty.textContent = sumQty.toLocaleString('en-IN');
+    el.footCost.textContent = formatMoney(sumCost);
+    el.footSale.textContent = formatMoney(sumSale);
+    el.footProfit.textContent = formatMoney(sumProfit);
+    el.footProfit.className = `num ${sumProfit >= 0 ? 'profit-pos' : 'profit-neg'}`;
+    el.footPaid.textContent = formatMoney(sumPaid);
+    el.footBalance.textContent = formatMoney(sumBalance);
+    el.footBalance.className = `num ${sumBalance > 0 ? 'balance-due' : ''}`;
+
+    // Mobile cards
+    el.mobileCards.innerHTML = rows
+      .map((item) => {
+        const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
+        const prodBadge = productBadgeClass(item.product);
+        const statusBadge = statusBadgeClass(item.status);
+        const profitCls = profit >= 0 ? 'profit-pos' : 'profit-neg';
+
+        return `
+          <article class="m-card">
+            <div class="m-card-top">
+              <div class="m-card-title">
+                <span>${escapeHtml(item.customer)}</span>
+                <span class="badge ${prodBadge}">${escapeHtml(item.product)}</span>
+              </div>
+              <span class="m-card-date">${escapeHtml(item.date)}</span>
+            </div>
+            <div class="m-card-grid">
+              <div><span>Qty</span><strong>${item.qty} pcs</strong></div>
+              <div><span>Buy / Sale</span><strong>${formatMoney(item.buyRate)} / ${formatMoney(item.saleRate)}</strong></div>
+              <div><span>Profit</span><strong class="${profitCls}">${formatMoney(profit)}</strong></div>
+              <div><span>Total Sale</span><strong>${formatMoney(totalSale)}</strong></div>
+              <div><span>Paid (Jama)</span><strong>${formatMoney(paidAmount)}</strong></div>
+              <div><span>Balance</span><strong class="${balance > 0 ? 'balance-due' : ''}">${formatMoney(balance)}</strong></div>
+            </div>
+            ${item.note ? `<div class="m-card-date" style="margin-bottom:8px;">Note: ${escapeHtml(item.note)}</div>` : ''}
+            <div class="m-card-bottom">
+              <button type="button" class="badge ${statusBadge}" data-toggle-status="${item.id}">
+                ${escapeHtml(item.status)} (tap to settle)
+              </button>
+              <div class="m-card-actions">
+                <button type="button" class="btn-icon" data-edit="${item.id}">Edit</button>
+                <button type="button" class="btn-icon del" data-delete="${item.id}">Delete</button>
+              </div>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  function renderCustomerSummary() {
+    const map = new Map();
+    for (const item of state.entries) {
+      const name = item.customer;
+      if (!map.has(name)) {
+        map.set(name, { name, count: 0, qty: 0, products: new Map(), cost: 0, sale: 0, profit: 0, paid: 0, balance: 0 });
+      }
+      const rec = map.get(name);
+      const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
+      const qty = Number(item.qty) || 0;
+      rec.count += 1;
+      rec.qty += qty;
+      rec.products.set(item.product, (rec.products.get(item.product) || 0) + qty);
+      rec.cost += totalCost;
+      rec.sale += totalSale;
+      rec.profit += profit;
+      rec.paid += paidAmount;
+      rec.balance += balance;
+    }
+
+    const list = Array.from(map.values()).sort((a, b) => b.profit - a.profit);
+    if (!list.length) {
+      el.customerSummaryBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">No customer entries yet.</td></tr>';
+      return;
+    }
+
+    el.customerSummaryBody.innerHTML = list
+      .map((r) => {
+        const prodText = Array.from(r.products.entries())
+          .map(([p, q]) => `${escapeHtml(p)}: ${q}`)
+          .join(', ');
+        return `
+        <tr>
+          <td><strong>${escapeHtml(r.name)}</strong></td>
+          <td class="num">${r.count}</td>
+          <td class="num">${r.qty}</td>
+          <td>${prodText}</td>
+          <td class="num">${formatMoney(r.cost)}</td>
+          <td class="num">${formatMoney(r.sale)}</td>
+          <td class="num ${r.profit >= 0 ? 'profit-pos' : 'profit-neg'}">${formatMoney(r.profit)}</td>
+          <td class="num">${formatMoney(r.paid)}</td>
+          <td class="num ${r.balance > 0 ? 'balance-due' : ''}">${formatMoney(r.balance)}</td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  function renderProductSummary() {
+    const stats = new Map();
+    for (const p of state.products) {
+      stats.set(p.name, {
+        name: p.name,
+        defaultBuy: Number(p.buy) || 0,
+        defaultSale: p.sale,
+        purchasedQty: Number(p.stock) || 0,
+        qty: 0,
+        cost: 0,
+        sale: 0,
+        profit: 0,
+        count: 0,
+      });
+    }
+
+    for (const item of state.entries) {
+      if (!stats.has(item.product)) {
+        stats.set(item.product, {
+          name: item.product,
+          defaultBuy: Number(item.buyRate) || 0,
+          defaultSale: item.saleRate,
+          purchasedQty: 0,
+          qty: 0,
+          cost: 0,
+          sale: 0,
+          profit: 0,
+          count: 0,
+        });
+      }
+      const target = stats.get(item.product);
+      const { totalCost, totalSale, profit } = calcEntry(item);
+      target.count += 1;
+      target.qty += Number(item.qty) || 0;
+      target.cost += totalCost;
+      target.sale += totalSale;
+      target.profit += profit;
+    }
+
+    el.productSummaryGrid.innerHTML = Array.from(stats.values())
+      .map((s) => {
+        const avgSale = s.qty > 0 ? s.sale / s.qty : 0;
+        const totalPurchaseCost = s.purchasedQty * s.defaultBuy;
+        const remainingStock = s.purchasedQty - s.qty;
+        return `
+          <article class="prod-stat-card">
+            <h3>
+              <span class="badge ${productBadgeClass(s.name)}">${escapeHtml(s.name)}</span>
+              <small style="font-weight:500;color:var(--text-muted)">Buy: ₹${s.defaultBuy}/pc</small>
+            </h3>
+            <div class="stat-rows">
+              <div class="stat-row"><span>Qty Liya (Purchased)</span><strong>${s.purchasedQty} pcs</strong></div>
+              <div class="stat-row"><span>Total Purchase Cost (Liya)</span><strong>${formatMoney(totalPurchaseCost)}</strong></div>
+              <div class="stat-row"><span>Qty Becha (Sold)</span><strong>${s.qty} pcs (${s.count} entries)</strong></div>
+              <div class="stat-row">
+                <span>Bacha Hua Stock (Remaining)</span>
+                <strong class="${remainingStock < 0 ? 'profit-neg' : ''}">${remainingStock} pcs</strong>
+              </div>
+              <div class="stat-row"><span>Avg Sale Rate</span><strong>${formatMoney(avgSale)}/pc</strong></div>
+              <div class="stat-row"><span>Total Sale (Becha)</span><strong>${formatMoney(s.sale)}</strong></div>
+              <div class="stat-row">
+                <span>Net Profit (on Sold)</span>
+                <strong class="${s.profit >= 0 ? 'profit-pos' : 'profit-neg'}">${formatMoney(s.profit)}</strong>
+              </div>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  function renderAll() {
+    renderSettings();
+    renderProductControls();
+    renderCustomerControls();
+    renderKPIs();
+    renderSheet();
+    renderCustomerSummary();
+    renderProductSummary();
+  }
+
+  function resetForm() {
+    el.editingId.value = '';
+    el.formTitle.textContent = '+ New Entry (Hisab Likhe)';
+    el.btnSubmitEntry.textContent = 'Add to Sheet';
+    el.btnCancelEdit.classList.add('hidden');
+    el.entryDate.value = todayISO();
+    el.entryCustomer.value = '';
+    el.entryQty.value = 1;
+    el.entryStatus.value = 'Paid';
+    el.entryNote.value = '';
+
+    const firstProd = state.products[0]?.name || 'Low';
+    selectProduct(firstProd, true);
+    renderCustomerControls();
+    syncPaidAmountWithStatus();
+  }
+
+  function updateQuickProdPreview() {
+    const buy = Number(el.qpBuy.value) || 0;
+    const stock = Number(el.qpStock.value) || 0;
+    el.qpPerPcs.textContent = formatMoney(buy);
+    el.qpTotalCost.textContent = formatMoney(buy * stock);
+  }
+
+  function openQuickProductBox() {
+    el.quickAddProductBox.classList.remove('hidden');
+    updateQuickProdPreview();
+    el.qpName.focus();
+    el.quickAddProductBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function addOrUpdateProduct(nameInput, buyInput, saleInput, stockInput) {
+    const name = nameInput.value.trim();
+    const buy = parseFloat(buyInput.value);
+    const saleRaw = saleInput.value.trim();
+    const sale = saleRaw === '' ? '' : parseFloat(saleRaw);
+    const stock = Math.max(0, parseInt(stockInput.value, 10) || 0);
+
+    if (!name) {
+      nameInput.focus();
+      return false;
+    }
+    if (Number.isNaN(buy)) {
+      alert('Please enter a valid Buy Price (₹).');
+      buyInput.focus();
+      return false;
+    }
+
+    const existing = state.products.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      existing.buy = buy;
+      existing.sale = Number.isNaN(sale) ? '' : sale;
+      existing.stock = (Number(existing.stock) || 0) + stock;
+    } else {
+      state.products.push({ name, buy, sale: Number.isNaN(sale) ? '' : sale, stock });
+    }
+
+    nameInput.value = '';
+    buyInput.value = '';
+    saleInput.value = '';
+    stockInput.value = '0';
+    saveState();
+    syncSettingsToCloud();
+    renderAll();
+    if (!el.editingId.value) {
+      selectProduct(name, true);
+    }
+    return true;
+  }
+
+  // Event Listeners
+  el.btnSettingsToggle.addEventListener('click', () => {
+    el.settingsPanel.classList.toggle('hidden');
+  });
+
+  el.btnTopAddProduct.addEventListener('click', () => {
+    if (el.quickAddProductBox.classList.contains('hidden')) {
+      openQuickProductBox();
+    } else {
+      el.quickAddProductBox.classList.add('hidden');
+    }
+  });
+
+  el.btnCloseQuickProd.addEventListener('click', () => {
+    el.quickAddProductBox.classList.add('hidden');
+  });
+
+  [el.qpBuy, el.qpStock].forEach((inp) => inp.addEventListener('input', updateQuickProdPreview));
+
+  el.btnSaveQuickProd.addEventListener('click', () => {
+    if (addOrUpdateProduct(el.qpName, el.qpBuy, el.qpSale, el.qpStock)) {
+      el.quickAddProductBox.classList.add('hidden');
+    }
+  });
+
+  el.btnQuickNewProd.addEventListener('click', openQuickProductBox);
+
+  el.btnAddProduct.addEventListener('click', () => {
+    addOrUpdateProduct(el.newProductName, el.newProductBuy, el.newProductSale, el.newProductStock);
+  });
+
+  el.settingsProductList.addEventListener('change', (e) => {
+    const row = e.target.closest('.prod-setting-item');
+    if (!row) return;
+    const idx = Number(row.dataset.prodIndex);
+    const prod = state.products[idx];
+    if (!prod) return;
+
+    const buyVal = parseFloat(row.querySelector('.set-prod-buy').value);
+    const saleStr = row.querySelector('.set-prod-sale').value.trim();
+    const saleVal = saleStr === '' ? '' : parseFloat(saleStr);
+    const stockVal = Math.max(0, parseInt(row.querySelector('.set-prod-stock').value, 10) || 0);
+
+    if (!Number.isNaN(buyVal)) prod.buy = buyVal;
+    prod.sale = Number.isNaN(saleVal) ? '' : saleVal;
+    prod.stock = stockVal;
+    saveState();
+    syncSettingsToCloud();
+    renderSettings();
+    renderProductControls();
+    renderProductSummary();
+  });
+
+  el.settingsProductList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-product]');
+    if (!btn) return;
+    if (state.products.length <= 1) {
+      alert('At least 1 product must remain.');
+      return;
+    }
+    const idx = Number(btn.dataset.removeProduct);
+    state.products.splice(idx, 1);
+    saveState();
+    syncSettingsToCloud();
+    renderAll();
+  });
+
+  el.btnAddCustomer.addEventListener('click', () => {
+    const name = el.newCustomerInput.value.trim();
+    if (!name) return;
+    if (!state.customers.some((c) => c.toLowerCase() === name.toLowerCase())) {
+      state.customers.push(name);
+      saveState();
+      syncSettingsToCloud();
+      renderAll();
+    }
+    el.newCustomerInput.value = '';
+  });
+
+  el.settingsCustomerList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-customer]');
+    if (!btn) return;
+    const name = btn.dataset.removeCustomer;
+    state.customers = state.customers.filter((c) => c !== name);
+    saveState();
+    syncSettingsToCloud();
+    renderAll();
+  });
+
+  el.quickCustomerChips.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-customer]');
+    if (!btn) return;
+    el.entryCustomer.value = btn.dataset.pickCustomer;
+    renderCustomerControls();
+  });
+
+  el.quickProductChips.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-product]');
+    if (!btn) return;
+    selectProduct(btn.dataset.pickProduct, true);
+  });
+
+  el.entryCustomer.addEventListener('input', renderCustomerControls);
+
+  el.entryProduct.addEventListener('input', () => {
+    const typed = el.entryProduct.value.trim();
+    const match = state.products.find((p) => p.name.toLowerCase() === typed.toLowerCase());
+    if (match) {
+      el.entryBuyRate.value = match.buy;
+      if (match.sale !== '' && match.sale !== null && match.sale !== undefined) {
+        el.entrySaleRate.value = match.sale;
+      }
+      syncPaidAmountWithStatus();
+    }
+    renderProductControls();
+  });
+
+  el.entryStatus.addEventListener('change', syncPaidAmountWithStatus);
+
+  [el.entryQty, el.entryBuyRate, el.entrySaleRate].forEach((input) => {
+    input.addEventListener('input', () => {
+      if (el.entryStatus.value !== 'Balance') {
+        syncPaidAmountWithStatus();
+      } else {
+        updateLivePreview();
+      }
+    });
+  });
+
+  el.entryPaidAmount.addEventListener('input', updateLivePreview);
+
+  el.entryForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const customer = el.entryCustomer.value.trim();
+    const product = el.entryProduct.value.trim();
+    if (!customer) {
+      el.entryCustomer.focus();
+      return;
+    }
+    if (!product) {
+      el.entryProduct.focus();
+      return;
+    }
+
+    const qty = Math.max(1, parseInt(el.entryQty.value, 10) || 1);
+    const { purchased, sold, remaining, isOver } = getStockStatus(product, qty);
+    if (isOver) {
+      const ok = confirm(
+        `⚠ Stock Alert!\n\n"${product}" aapne ${purchased} pcs liya tha aur ${sold} pcs pehle hi bech chuke hain (Bacha: ${Math.max(0, remaining)} pcs).\n\nAap ${qty} pcs add kar rahe hain (Total ${sold + qty} ho jayega).\n\nKya aap fir bhi add karna chahte hain?`
+      );
+      if (!ok) {
+        el.entryQty.focus();
+        return;
+      }
+    }
+
+    const buyRate = parseFloat(el.entryBuyRate.value) || 0;
+    const saleRate = parseFloat(el.entrySaleRate.value) || 0;
+    const totalSale = qty * saleRate;
+
+    let status = el.entryStatus.value;
+    let paidAmount = parseFloat(el.entryPaidAmount.value);
+    if (Number.isNaN(paidAmount)) paidAmount = 0;
+
+    if (status === 'Paid') {
+      paidAmount = totalSale;
+    } else if (status === 'Pending') {
+      paidAmount = 0;
+    } else {
+      paidAmount = Math.max(0, Math.min(totalSale, paidAmount));
+      if (paidAmount >= totalSale && totalSale > 0) status = 'Paid';
+      else if (paidAmount === 0 && totalSale > 0) status = 'Pending';
+    }
+
+    const entryData = {
+      id: el.editingId.value || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      date: el.entryDate.value || todayISO(),
+      customer,
+      product,
+      qty,
+      buyRate,
+      saleRate,
+      status,
+      paidAmount,
+      note: el.entryNote.value.trim(),
+      createdAt: new Date().toISOString(),
+    };
+
+    let settingsChanged = false;
+    if (!state.customers.some((c) => c.toLowerCase() === customer.toLowerCase())) {
+      state.customers.push(customer);
+      settingsChanged = true;
+    }
+    if (!state.products.some((p) => p.name.toLowerCase() === product.toLowerCase())) {
+      state.products.push({ name: product, buy: buyRate, sale: saleRate, stock: 0 });
+      settingsChanged = true;
+    }
+
+    if (el.editingId.value) {
+      const idx = state.entries.findIndex((item) => item.id === el.editingId.value);
+      if (idx !== -1) {
+        entryData.createdAt = state.entries[idx].createdAt;
+        state.entries[idx] = entryData;
+      }
+    } else {
+      state.entries.push(entryData);
+    }
+
+    saveState();
+    if (settingsChanged) syncSettingsToCloud();
+    syncEntryToCloud(entryData);
+    resetForm();
+    renderAll();
+  });
+
+  el.btnCancelEdit.addEventListener('click', resetForm);
+
+  // Delegated actions for Sheet Table & Mobile Cards
+  function handleSheetClick(e) {
+    const toggleBtn = e.target.closest('[data-toggle-status]');
+    if (toggleBtn) {
+      const item = state.entries.find((x) => x.id === toggleBtn.dataset.toggleStatus);
+      if (item) {
+        const { totalSale } = calcEntry(item);
+        if (item.status === 'Paid') {
+          item.status = 'Pending';
+          item.paidAmount = 0;
+        } else {
+          item.status = 'Paid';
+          item.paidAmount = totalSale;
+        }
+        saveState();
+        syncEntryToCloud(item);
+        renderAll();
+      }
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-edit]');
+    if (editBtn) {
+      const item = state.entries.find((x) => x.id === editBtn.dataset.edit);
+      if (!item) return;
+      const { paidAmount } = calcEntry(item);
+
+      el.editingId.value = item.id;
+      el.formTitle.textContent = 'Edit Entry';
+      el.btnSubmitEntry.textContent = 'Update Entry';
+      el.btnCancelEdit.classList.remove('hidden');
+      el.entryDate.value = item.date;
+      el.entryCustomer.value = item.customer;
+      selectProduct(item.product, false);
+      el.entryQty.value = item.qty;
+      el.entryBuyRate.value = item.buyRate;
+      el.entrySaleRate.value = item.saleRate;
+      el.entryStatus.value = item.status || 'Paid';
+      el.entryPaidAmount.value = paidAmount;
+      el.entryPaidAmount.readOnly = item.status !== 'Balance';
+      el.entryNote.value = item.note || '';
+      renderCustomerControls();
+      updateLivePreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-delete]');
+    if (delBtn) {
+      if (!confirm('Delete this entry from the sheet?')) return;
+      const delId = delBtn.dataset.delete;
+      state.entries = state.entries.filter((x) => x.id !== delId);
+      saveState();
+      deleteEntryFromCloud(delId);
+      renderAll();
+    }
+  }
+
+  el.sheetBody.addEventListener('click', handleSheetClick);
+  el.mobileCards.addEventListener('click', handleSheetClick);
+
+  // Filters
+  [el.filterSearch, el.filterCustomer, el.filterProduct, el.filterStatus].forEach((ctrl) => {
+    ctrl.addEventListener('input', renderSheet);
+    ctrl.addEventListener('change', renderSheet);
+  });
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        const isAct = b === btn;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-selected', String(isAct));
+      });
+      el.tabSheet.classList.toggle('hidden', activeTab !== 'sheet');
+      el.tabCustomers.classList.toggle('hidden', activeTab !== 'customers');
+      el.tabProducts.classList.toggle('hidden', activeTab !== 'products');
+    });
+  });
+
+  // Export CSV
+  el.btnExportCsv.addEventListener('click', () => {
+    const rows = getFilteredEntries();
+    if (!rows.length) {
+      alert('No entries to export.');
+      return;
+    }
+    const headers = [
+      'Date',
+      'Customer',
+      'Product',
+      'Qty',
+      'Buy Rate',
+      'Sale Rate',
+      'Total Cost',
+      'Total Sale',
+      'Profit',
+      'Paid Amount',
+      'Balance Due',
+      'Payment Status',
+      'Note',
+    ];
+    const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [headers.map(csvEscape).join(',')];
+
+    for (const item of rows) {
+      const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
+      lines.push(
+        [
+          item.date,
+          item.customer,
+          item.product,
+          item.qty,
+          item.buyRate,
+          item.saleRate,
+          totalCost,
+          totalSale,
+          profit,
+          paidAmount,
+          balance,
+          item.status,
+          item.note || '',
+        ]
+          .map(csvEscape)
+          .join(',')
+      );
+    }
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `business-profit-sheet-${todayISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  el.btnClearAll.addEventListener('click', () => {
+    if (!confirm('Are you sure you want to delete ALL entries and reset defaults?')) return;
+    clearAllFromCloud();
+    state = structuredClone(DEFAULT_STATE);
+    saveState();
+    resetForm();
+    renderAll();
+  });
+
+  // Initialize
+  resetForm();
+  renderAll();
+  initFirebase();
+})();
