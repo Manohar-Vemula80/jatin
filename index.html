@@ -258,7 +258,10 @@
               <h2>Customers (Tap name to open Hisab)</h2>
               <p class="hint" style="margin:0;">Customer-safe page: yaha aapka Buy Rate ya Profit nahi dikhta.</p>
             </div>
-            <input type="search" id="custMenuSearch" placeholder="Search customer..." class="cust-search" />
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" id="btnListAddUdhar" class="btn btn-outline btn-sm">+ Purana Udhar</button>
+              <input type="search" id="custMenuSearch" placeholder="Search customer..." class="cust-search" />
+            </div>
           </div>
           <div id="customerNameCards" class="cust-name-grid"></div>
         </div>
@@ -268,7 +271,10 @@
           <div class="cust-detail-top">
             <button type="button" id="btnBackToCustomers" class="btn btn-outline btn-sm">&larr; All Customers</button>
             <h2 id="custDetailName">Customer</h2>
-            <button type="button" id="btnCustReceivePay" class="btn btn-primary btn-sm">+ Paisa Jama (Receive ₹)</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnCustAddUdhar" class="btn btn-outline btn-sm">+ Purana Udhar</button>
+              <button type="button" id="btnCustReceivePay" class="btn btn-primary btn-sm">+ Paisa Jama (Receive ₹)</button>
+            </div>
           </div>
 
           <div class="cust-kpi-row">
@@ -383,6 +389,39 @@
         </div>
       </section>
     </main>
+
+    <!-- Add Purana Udhar (Opening Balance) Modal -->
+    <div id="udharModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="udharModalTitle">
+      <div class="modal-card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <h2 id="udharModalTitle">+ Purana Udhar (Old Balance)</h2>
+          <button type="button" id="btnCloseUdharModal" class="btn-icon" title="Close">&times;</button>
+        </div>
+        <p class="hint" style="margin-bottom:12px;">Customer ka pehle ka baki udhar add karein. Ye aapke profit/stock me count nahi hoga.</p>
+        <form id="udharModalForm" class="entry-form" autocomplete="off">
+          <div class="field">
+            <label for="umCustomer">Customer Name</label>
+            <input type="text" id="umCustomer" list="customerDatalist" placeholder="e.g. Manohar" required maxlength="50" />
+          </div>
+          <div class="field">
+            <label for="umDate">Date</label>
+            <input type="date" id="umDate" required />
+          </div>
+          <div class="field">
+            <label for="umAmount">Purana Udhar Amount (₹)</label>
+            <input type="number" id="umAmount" min="1" step="0.01" placeholder="e.g. 1500" required />
+          </div>
+          <div class="field">
+            <label for="umNote">Note (Optional)</label>
+            <input type="text" id="umNote" placeholder="e.g. Pichle mahine ka baki" maxlength="60" />
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+            <button type="button" id="btnCancelUdharModal" class="btn btn-outline">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Udhar</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- Receive Payment Modal (Minus from Balance) -->
     <div id="payModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">

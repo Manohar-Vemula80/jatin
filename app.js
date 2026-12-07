@@ -99,7 +99,18 @@
     customerDetailView: document.getElementById('customerDetailView'),
     btnBackToCustomers: document.getElementById('btnBackToCustomers'),
     custDetailName: document.getElementById('custDetailName'),
+    btnCustAddUdhar: document.getElementById('btnCustAddUdhar'),
     btnCustReceivePay: document.getElementById('btnCustReceivePay'),
+    btnListAddUdhar: document.getElementById('btnListAddUdhar'),
+
+    udharModal: document.getElementById('udharModal'),
+    btnCloseUdharModal: document.getElementById('btnCloseUdharModal'),
+    btnCancelUdharModal: document.getElementById('btnCancelUdharModal'),
+    udharModalForm: document.getElementById('udharModalForm'),
+    umCustomer: document.getElementById('umCustomer'),
+    umDate: document.getElementById('umDate'),
+    umAmount: document.getElementById('umAmount'),
+    umNote: document.getElementById('umNote'),
     cdTotalBill: document.getElementById('cdTotalBill'),
     cdTotalPaid: document.getElementById('cdTotalPaid'),
     cdTotalBalance: document.getElementById('cdTotalBalance'),
@@ -303,7 +314,8 @@
       .replace(/'/g, '&#39;');
   }
 
-  function productBadgeClass(name) {
+  function productBadgeClass(name, type = 'sale') {
+    if (type === 'udhar') return 'badge-udhar';
     const lower = String(name).toLowerCase();
     if (lower === 'low') return 'badge-low';
     if (lower === 'high') return 'badge-high';
@@ -317,6 +329,13 @@
   }
 
   function calcEntry(entry) {
+    if (entry.type === 'udhar') {
+      const totalSale = Number(entry.amount ?? entry.saleRate) || 0;
+      const paidAmount = Math.max(0, Number(entry.paidAmount) || 0);
+      const balance = Math.max(0, totalSale - paidAmount);
+      return { totalCost: 0, totalSale, profit: 0, paidAmount, balance };
+    }
+
     const qty = Number(entry.qty) || 0;
     const buyRate = Number(entry.buyRate) || 0;
     const saleRate = Number(entry.saleRate) || 0;
@@ -401,7 +420,7 @@
     const editId = el.editingId.value;
     let sold = 0;
     for (const e of state.entries) {
-      if (e.id === editId) continue;
+      if (e.type === 'udhar' || e.id === editId) continue;
       if (e.product.toLowerCase() === productName.toLowerCase()) {
         sold += Number(e.qty) || 0;
       }
@@ -489,6 +508,7 @@
   function getSoldQtyMap() {
     const map = new Map();
     for (const e of state.entries) {
+      if (e.type === 'udhar') continue;
       map.set(e.product, (map.get(e.product) || 0) + (Number(e.qty) || 0));
     }
     return map;
@@ -564,13 +584,15 @@
 
     for (const item of state.entries) {
       const { totalCost: c, totalSale: s, paidAmount, balance } = calcEntry(item);
-      const q = Number(item.qty) || 0;
-      totalCost += c;
-      totalSale += s;
+      if (item.type !== 'udhar') {
+        const q = Number(item.qty) || 0;
+        totalCost += c;
+        totalSale += s;
+        totalQty += q;
+        prodQtyMap.set(item.product, (prodQtyMap.get(item.product) || 0) + q);
+      }
       totalPaid += paidAmount;
       totalBalance += balance;
-      totalQty += q;
-      prodQtyMap.set(item.product, (prodQtyMap.get(item.product) || 0) + q);
     }
 
     const totalProfit = totalSale - totalCost;
@@ -605,7 +627,8 @@
     el.sheetBody.innerHTML = rows
       .map((item, idx) => {
         const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
-        const qty = Number(item.qty) || 0;
+        const isUdhar = item.type === 'udhar';
+        const qty = isUdhar ? 0 : (Number(item.qty) || 0);
         sumQty += qty;
         sumCost += totalCost;
         sumSale += totalSale;
@@ -613,7 +636,7 @@
         sumPaid += paidAmount;
         sumBalance += balance;
 
-        const prodBadge = productBadgeClass(item.product);
+        const prodBadge = productBadgeClass(item.product, item.type);
         const statusBadge = statusBadgeClass(item.status);
         const profitCls = profit >= 0 ? 'profit-pos' : 'profit-neg';
 
@@ -625,10 +648,10 @@
               <strong>${escapeHtml(item.customer)}</strong>
               ${item.note ? `<span class="note-line" title="${escapeHtml(item.note)}">${escapeHtml(item.note)}</span>` : ''}
             </td>
-            <td><span class="badge ${prodBadge}">${escapeHtml(item.product)}</span></td>
-            <td class="num">${qty}</td>
-            <td class="num">${formatMoney(item.buyRate)}</td>
-            <td class="num">${formatMoney(item.saleRate)}</td>
+            <td><span class="badge ${prodBadge}">${isUdhar ? 'Purana Udhar' : escapeHtml(item.product)}</span></td>
+            <td class="num">${isUdhar ? '—' : qty}</td>
+            <td class="num">${isUdhar ? '—' : formatMoney(item.buyRate)}</td>
+            <td class="num">${isUdhar ? '—' : formatMoney(item.saleRate)}</td>
             <td class="num">${formatMoney(totalCost)}</td>
             <td class="num">${formatMoney(totalSale)}</td>
             <td class="num ${profitCls}">${formatMoney(profit)}</td>
@@ -641,7 +664,7 @@
             </td>
             <td class="actions-col">
               ${balance > 0 ? `<button type="button" class="btn-icon pay" data-receive-entry="${item.id}" title="Paisa Jama (Minus Balance)">+₹</button>` : ''}
-              <button type="button" class="btn-icon" data-edit="${item.id}" title="Edit">&#9998;</button>
+              ${isUdhar ? '' : `<button type="button" class="btn-icon" data-edit="${item.id}" title="Edit">&#9998;</button>`}
               <button type="button" class="btn-icon del" data-delete="${item.id}" title="Delete">&#128465;</button>
             </td>
           </tr>`;
@@ -661,7 +684,8 @@
     el.mobileCards.innerHTML = rows
       .map((item) => {
         const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
-        const prodBadge = productBadgeClass(item.product);
+        const isUdhar = item.type === 'udhar';
+        const prodBadge = productBadgeClass(item.product, item.type);
         const statusBadge = statusBadgeClass(item.status);
         const profitCls = profit >= 0 ? 'profit-pos' : 'profit-neg';
 
@@ -670,13 +694,13 @@
             <div class="m-card-top">
               <div class="m-card-title">
                 <span>${escapeHtml(item.customer)}</span>
-                <span class="badge ${prodBadge}">${escapeHtml(item.product)}</span>
+                <span class="badge ${prodBadge}">${isUdhar ? 'Purana Udhar' : escapeHtml(item.product)}</span>
               </div>
               <span class="m-card-date">${escapeHtml(item.date)}</span>
             </div>
             <div class="m-card-grid">
-              <div><span>Qty</span><strong>${item.qty} pcs</strong></div>
-              <div><span>Buy / Sale</span><strong>${formatMoney(item.buyRate)} / ${formatMoney(item.saleRate)}</strong></div>
+              <div><span>Qty</span><strong>${isUdhar ? '—' : `${item.qty} pcs`}</strong></div>
+              <div><span>Buy / Sale</span><strong>${isUdhar ? 'Old Udhar' : `${formatMoney(item.buyRate)} / ${formatMoney(item.saleRate)}`}</strong></div>
               <div><span>Profit</span><strong class="${profitCls}">${formatMoney(profit)}</strong></div>
               <div><span>Total Sale</span><strong>${formatMoney(totalSale)}</strong></div>
               <div><span>Paid (Jama)</span><strong>${formatMoney(paidAmount)}</strong></div>
@@ -689,7 +713,7 @@
               </button>
               <div class="m-card-actions">
                 ${balance > 0 ? `<button type="button" class="btn-icon pay" data-receive-entry="${item.id}">+₹ Jama</button>` : ''}
-                <button type="button" class="btn-icon" data-edit="${item.id}">Edit</button>
+                ${isUdhar ? '' : `<button type="button" class="btn-icon" data-edit="${item.id}">Edit</button>`}
                 <button type="button" class="btn-icon del" data-delete="${item.id}">Delete</button>
               </div>
             </div>
@@ -769,6 +793,7 @@
       ? custEntries
           .map((item) => {
             const { totalSale, paidAmount, balance } = calcEntry(item);
+            const isUdhar = item.type === 'udhar';
             totalBill += totalSale;
             totalPaid += paidAmount;
             totalBalance += balance;
@@ -776,7 +801,7 @@
             for (const p of getEntryPayments(item)) {
               allPayments.push({
                 date: p.date,
-                ref: `${item.product} (${item.qty} pcs)`,
+                ref: isUdhar ? 'Purana Udhar' : `${item.product} (${item.qty} pcs)`,
                 amount: Number(p.amount) || 0,
                 note: p.note || '',
               });
@@ -785,9 +810,12 @@
             return `
               <tr>
                 <td>${escapeHtml(item.date)}</td>
-                <td><span class="badge ${productBadgeClass(item.product)}">${escapeHtml(item.product)}</span></td>
-                <td class="num">${item.qty}</td>
-                <td class="num">${formatMoney(item.saleRate)}</td>
+                <td>
+                  <span class="badge ${productBadgeClass(item.product, item.type)}">${isUdhar ? 'Purana Udhar' : escapeHtml(item.product)}</span>
+                  ${item.note ? `<span class="note-line">${escapeHtml(item.note)}</span>` : ''}
+                </td>
+                <td class="num">${isUdhar ? '—' : item.qty}</td>
+                <td class="num">${isUdhar ? '—' : formatMoney(item.saleRate)}</td>
                 <td class="num">${formatMoney(totalSale)}</td>
                 <td class="num">${formatMoney(paidAmount)}</td>
                 <td class="num ${balance > 0 ? 'balance-due' : ''}">${formatMoney(balance)}</td>
@@ -836,6 +864,7 @@
     }
 
     for (const item of state.entries) {
+      if (item.type === 'udhar') continue;
       if (!stats.has(item.product)) {
         stats.set(item.product, {
           name: item.product,
@@ -1318,6 +1347,64 @@
   });
   el.btnCustReceivePay.addEventListener('click', () => {
     if (selectedCustomer) openPayModal({ customer: selectedCustomer });
+  });
+
+  // Purana Udhar (Opening Balance) Modal
+  function openUdharModal(customer = '') {
+    el.umCustomer.value = customer;
+    el.umDate.value = todayISO();
+    el.umAmount.value = '';
+    el.umNote.value = '';
+    el.udharModal.classList.remove('hidden');
+    if (customer) el.umAmount.focus();
+    else el.umCustomer.focus();
+  }
+
+  function closeUdharModal() {
+    el.udharModal.classList.add('hidden');
+  }
+
+  el.btnListAddUdhar.addEventListener('click', () => openUdharModal(''));
+  el.btnCustAddUdhar.addEventListener('click', () => openUdharModal(selectedCustomer || ''));
+  el.btnCloseUdharModal.addEventListener('click', closeUdharModal);
+  el.btnCancelUdharModal.addEventListener('click', closeUdharModal);
+  el.udharModal.addEventListener('click', (e) => {
+    if (e.target === el.udharModal) closeUdharModal();
+  });
+
+  el.udharModalForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const customer = el.umCustomer.value.trim();
+    const amount = parseFloat(el.umAmount.value) || 0;
+    if (!customer || amount <= 0) return;
+
+    const udharEntry = {
+      id: `udhar_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'udhar',
+      date: el.umDate.value || todayISO(),
+      customer,
+      product: 'Purana Udhar',
+      qty: 0,
+      buyRate: 0,
+      saleRate: amount,
+      amount,
+      status: 'Pending',
+      paidAmount: 0,
+      payments: [],
+      note: el.umNote.value.trim() || 'Pichla baki udhar',
+      createdAt: new Date().toISOString(),
+    };
+
+    if (!state.customers.some((c) => c.toLowerCase() === customer.toLowerCase())) {
+      state.customers.push(customer);
+      syncSettingsToCloud();
+    }
+
+    state.entries.push(udharEntry);
+    saveState();
+    syncEntryToCloud(udharEntry);
+    closeUdharModal();
+    renderAll();
   });
 
   // Delegated actions for Sheet Table & Mobile Cards

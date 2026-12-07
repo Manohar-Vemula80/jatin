@@ -844,6 +844,11 @@ select:focus {
   color: #334155;
 }
 
+.badge-udhar {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .balance-due {
   color: #c2410c;
   font-weight: 700;
