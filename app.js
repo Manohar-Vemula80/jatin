@@ -305,6 +305,13 @@
     return `${sign}₹${formatted}`;
   }
 
+  function canonicalCustomerName(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    const match = state.customers.find((c) => c.trim().toLowerCase() === trimmed.toLowerCase());
+    return match || trimmed;
+  }
+
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -371,7 +378,7 @@
 
     return state.entries
       .filter((item) => {
-        if (cust !== 'ALL' && item.customer !== cust) return false;
+        if (cust !== 'ALL' && String(item.customer || '').trim().toLowerCase() !== cust.toLowerCase()) return false;
         if (prod !== 'ALL' && item.product !== prod) return false;
         if (status !== 'ALL' && item.status !== status) return false;
         if (search) {
@@ -561,9 +568,14 @@
       .join('');
 
     const prevFilter = el.filterCustomer.value;
-    const allNames = Array.from(
-      new Set([...state.customers, ...state.entries.map((e) => e.customer)])
-    ).sort((a, b) => a.localeCompare(b));
+    const custMap = new Map();
+    for (const c of [...state.customers, ...state.entries.map((e) => e.customer)]) {
+      const trimmed = String(c || '').trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!custMap.has(key)) custMap.set(key, trimmed);
+    }
+    const allNames = Array.from(custMap.values()).sort((a, b) => a.localeCompare(b));
 
     el.filterCustomer.innerHTML =
       '<option value="ALL">All Customers</option>' +
@@ -733,14 +745,18 @@
 
     const map = new Map();
     for (const c of state.customers) {
-      map.set(c, { name: c, count: 0, sale: 0, paid: 0, balance: 0 });
+      const key = c.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { name: c.trim(), count: 0, sale: 0, paid: 0, balance: 0 });
+      }
     }
     for (const item of state.entries) {
-      const name = item.customer;
-      if (!map.has(name)) {
-        map.set(name, { name, count: 0, sale: 0, paid: 0, balance: 0 });
+      const rawName = String(item.customer || '').trim();
+      const key = rawName.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { name: rawName, count: 0, sale: 0, paid: 0, balance: 0 });
       }
-      const rec = map.get(name);
+      const rec = map.get(key);
       const { totalSale, paidAmount, balance } = calcEntry(item);
       rec.count += 1;
       rec.sale += totalSale;
@@ -1139,7 +1155,7 @@
 
   el.entryForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const customer = el.entryCustomer.value.trim();
+    const customer = canonicalCustomerName(el.entryCustomer.value);
     const product = el.entryProduct.value.trim();
     if (!customer) {
       el.entryCustomer.focus();
@@ -1374,7 +1390,7 @@
 
   el.udharModalForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const customer = el.umCustomer.value.trim();
+    const customer = canonicalCustomerName(el.umCustomer.value);
     const amount = parseFloat(el.umAmount.value) || 0;
     if (!customer || amount <= 0) return;
 
