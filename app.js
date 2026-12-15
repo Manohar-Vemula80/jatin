@@ -14,6 +14,7 @@
 
   let state = loadState();
   let activePage = 'sheet';
+  let sheetViewMode = 'grouped';
   let selectedCustomer = null;
   let db = null;
   let businessRef = null;
@@ -81,6 +82,8 @@
     filterCustomer: document.getElementById('filterCustomer'),
     filterProduct: document.getElementById('filterProduct'),
     filterStatus: document.getElementById('filterStatus'),
+    btnViewGrouped: document.getElementById('btnViewGrouped'),
+    btnViewAll: document.getElementById('btnViewAll'),
 
     sheetBody: document.getElementById('sheetBody'),
     mobileCards: document.getElementById('mobileCards'),
@@ -624,6 +627,52 @@
     el.kpiQtySplit.textContent = splitParts.length ? `Qty (${totalQty}): ${splitParts.join(' • ')}` : 'Total Qty: 0';
   }
 
+  function groupEntriesByCustomer(rows) {
+    const groups = new Map();
+    for (const item of rows) {
+      const rawName = String(item.customer || '').trim();
+      const key = rawName.toLowerCase();
+      if (!groups.has(key)) {
+        groups.set(key, {
+          customer: rawName,
+          latestDate: item.date,
+          items: [],
+          qty: 0,
+          totalCost: 0,
+          totalSale: 0,
+          profit: 0,
+          paidAmount: 0,
+          balance: 0,
+          udharCount: 0,
+          saleLabels: [],
+        });
+      }
+      const g = groups.get(key);
+      if (item.date > g.latestDate) g.latestDate = item.date;
+      g.items.push(item);
+
+      const { totalCost, totalSale, profit, paidAmount, balance } = calcEntry(item);
+      g.totalCost += totalCost;
+      g.totalSale += totalSale;
+      g.profit += profit;
+      g.paidAmount += paidAmount;
+      g.balance += balance;
+
+      if (item.type === 'udhar') {
+        g.udharCount += 1;
+      } else {
+        const q = Number(item.qty) || 0;
+        g.qty += q;
+        g.saleLabels.push(`${item.product} (${q})`);
+      }
+    }
+
+    return Array.from(groups.values()).map((g) => {
+      g.status = g.balance <= 0 ? 'Paid' : g.paidAmount > 0 ? 'Balance' : 'Pending';
+      return g;
+    });
+  }
+
   function renderSheet() {
     const rows = getFilteredEntries();
     el.emptyState.classList.toggle('hidden', rows.length > 0);
@@ -635,6 +684,113 @@
     let sumProfit = 0;
     let sumPaid = 0;
     let sumBalance = 0;
+
+    if (sheetViewMode === 'grouped') {
+      const groups = groupEntriesByCustomer(rows);
+
+      el.sheetBody.innerHTML = groups
+        .map((g, idx) => {
+          sumQty += g.qty;
+          sumCost += g.totalCost;
+          sumSale += g.totalSale;
+          sumProfit += g.profit;
+          sumPaid += g.paidAmount;
+          sumBalance += g.balance;
+
+          const profitCls = g.profit >= 0 ? 'profit-pos' : 'profit-neg';
+          const statusBadge = statusBadgeClass(g.status);
+          const descParts = [];
+          if (g.udharCount > 0) descParts.push('Purana Udhar');
+          if (g.saleLabels.length) descParts.push(g.saleLabels.join(', '));
+
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(g.latestDate)}</td>
+              <td><strong>${escapeHtml(g.customer)}</strong></td>
+              <td><span class="note-line" style="max-width:220px;" title="${escapeHtml(descParts.join(' + '))}">${escapeHtml(descParts.join(' + '))}</span></td>
+              <td class="num">${g.qty || '—'}</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">${formatMoney(g.totalCost)}</td>
+              <td class="num">${formatMoney(g.totalSale)}</td>
+              <td class="num ${profitCls}">${formatMoney(g.profit)}</td>
+              <td class="num">${formatMoney(g.paidAmount)}</td>
+              <td class="num ${g.balance > 0 ? 'balance-due' : ''}">${formatMoney(g.balance)}</td>
+              <td><span class="badge ${statusBadge}">${escapeHtml(g.status)}</span></td>
+              <td class="actions-col">
+                ${g.balance > 0 ? `<button type="button" class="btn-icon pay" data-receive-customer="${escapeHtml(g.customer)}" title="Paisa Jama (Minus Balance)">+₹</button>` : ''}
+                <button type="button" class="btn-icon" data-inspect-customer="${escapeHtml(g.customer)}" title="See all ${g.items.length} entries">(${g.items.length})</button>
+              </td>
+            </tr>`;
+        })
+        .join('');
+
+      el.mobileCards.innerHTML = groups
+        .map((g, idx) => {
+          const profitCls = g.profit >= 0 ? 'profit-pos' : 'profit-neg';
+          const statusBadge = statusBadgeClass(g.status);
+          const descParts = [];
+          if (g.udharCount > 0) descParts.push('Purana Udhar');
+          if (g.saleLabels.length) descParts.push(g.saleLabels.join(', '));
+
+          const subHtml = g.items
+            .map((item) => {
+              const c = calcEntry(item);
+              const isU = item.type === 'udhar';
+              return `
+                <div class="m-sub-item">
+                  <div>
+                    <strong>${isU ? 'Purana Udhar' : `${escapeHtml(item.product)} (${item.qty} pcs)`}</strong>
+                    <span class="m-card-date">${escapeHtml(item.date)} &bull; Bal: ${formatMoney(c.balance)}</span>
+                  </div>
+                  <div style="display:flex;gap:4px;">
+                    ${isU ? '' : `<button type="button" class="btn-icon" data-edit="${item.id}">Edit</button>`}
+                    <button type="button" class="btn-icon del" data-delete="${item.id}">Del</button>
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+          return `
+            <article class="m-card">
+              <div class="m-card-top">
+                <div class="m-card-title">
+                  <span>${escapeHtml(g.customer)}</span>
+                  <span class="badge badge-custom">${g.items.length} ${g.items.length === 1 ? 'bill' : 'bills'}</span>
+                </div>
+                <span class="m-card-date">${escapeHtml(g.latestDate)}</span>
+              </div>
+              <div class="m-card-date" style="margin-bottom:6px;">${escapeHtml(descParts.join(' + '))}</div>
+              <div class="m-card-grid">
+                <div><span>Total Qty</span><strong>${g.qty} pcs</strong></div>
+                <div><span>Total Bill</span><strong>${formatMoney(g.totalSale)}</strong></div>
+                <div><span>Profit</span><strong class="${profitCls}">${formatMoney(g.profit)}</strong></div>
+                <div><span>Paid (Jama)</span><strong>${formatMoney(g.paidAmount)}</strong></div>
+                <div><span>Balance</span><strong class="${g.balance > 0 ? 'balance-due' : ''}">${formatMoney(g.balance)}</strong></div>
+                <div><span>Status</span><strong class="${g.balance > 0 ? 'balance-due' : 'profit-pos'}">${escapeHtml(g.status)}</strong></div>
+              </div>
+              <div class="m-card-bottom">
+                <button type="button" class="btn-icon" data-toggle-sub="sub_${idx}">Details (${g.items.length})</button>
+                <div class="m-card-actions">
+                  ${g.balance > 0 ? `<button type="button" class="btn-icon pay" data-receive-customer="${escapeHtml(g.customer)}">+₹ Jama</button>` : ''}
+                </div>
+              </div>
+              <div id="sub_${idx}" class="m-sub-list hidden">${subHtml}</div>
+            </article>`;
+        })
+        .join('');
+
+      el.footQty.textContent = sumQty.toLocaleString('en-IN');
+      el.footCost.textContent = formatMoney(sumCost);
+      el.footSale.textContent = formatMoney(sumSale);
+      el.footProfit.textContent = formatMoney(sumProfit);
+      el.footProfit.className = `num ${sumProfit >= 0 ? 'profit-pos' : 'profit-neg'}`;
+      el.footPaid.textContent = formatMoney(sumPaid);
+      el.footBalance.textContent = formatMoney(sumBalance);
+      el.footBalance.className = `num ${sumBalance > 0 ? 'balance-due' : ''}`;
+      return;
+    }
 
     el.sheetBody.innerHTML = rows
       .map((item, idx) => {
@@ -1425,6 +1581,26 @@
 
   // Delegated actions for Sheet Table & Mobile Cards
   function handleSheetClick(e) {
+    const subToggle = e.target.closest('[data-toggle-sub]');
+    if (subToggle) {
+      const box = document.getElementById(subToggle.dataset.toggleSub);
+      if (box) box.classList.toggle('hidden');
+      return;
+    }
+
+    const custPayBtn = e.target.closest('[data-receive-customer]');
+    if (custPayBtn) {
+      openPayModal({ customer: custPayBtn.dataset.receiveCustomer });
+      return;
+    }
+
+    const inspectBtn = e.target.closest('[data-inspect-customer]');
+    if (inspectBtn) {
+      el.filterCustomer.value = inspectBtn.dataset.inspectCustomer;
+      setSheetViewMode('all');
+      return;
+    }
+
     const payBtn = e.target.closest('[data-receive-entry]');
     if (payBtn) {
       openPayModal({ entryId: payBtn.dataset.receiveEntry });
@@ -1497,6 +1673,16 @@
 
   el.sheetBody.addEventListener('click', handleSheetClick);
   el.mobileCards.addEventListener('click', handleSheetClick);
+
+  function setSheetViewMode(mode) {
+    sheetViewMode = mode;
+    el.btnViewGrouped.classList.toggle('active', mode === 'grouped');
+    el.btnViewAll.classList.toggle('active', mode === 'all');
+    renderSheet();
+  }
+
+  el.btnViewGrouped.addEventListener('click', () => setSheetViewMode('grouped'));
+  el.btnViewAll.addEventListener('click', () => setSheetViewMode('all'));
 
   // Filters
   [el.filterSearch, el.filterCustomer, el.filterProduct, el.filterStatus].forEach((ctrl) => {

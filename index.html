@@ -182,7 +182,13 @@
 
       <!-- Sheet Filters -->
       <div class="tabs-bar">
-        <h2 style="margin:0;font-size:1rem;">Sales Sheet</h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:1rem;">Sales Sheet</h2>
+          <div class="segmented" style="width:auto;" role="group" aria-label="Sheet view mode">
+            <button type="button" class="seg-btn active" id="btnViewGrouped">1 per Customer</button>
+            <button type="button" class="seg-btn" id="btnViewAll">All Entries</button>
+          </div>
+        </div>
         <div class="filters">
           <input type="search" id="filterSearch" placeholder="Search name, product, note..." />
           <select id="filterCustomer" aria-label="Filter by customer">
